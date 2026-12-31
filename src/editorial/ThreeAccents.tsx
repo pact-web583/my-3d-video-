@@ -32,12 +32,6 @@ const slabs: Slab[] = [
     rotation: [0.04, 0.3, -0.045],
   },
   {
-    width: 0.28,
-    height: 4.6,
-    position: [1.5, -0.08, -0.65],
-    rotation: [-0.05, -0.32, 0.055],
-  },
-  {
     width: 2.65,
     height: 0.2,
     position: [0.08, 2.62, -0.85],
@@ -138,16 +132,16 @@ export const CadenceStage = () => {
       style={{
         position: "absolute",
         left: 64,
-        top: 585,
+        top: 615,
         width: 824,
-        height: 210,
+        height: 185,
         overflow: "hidden",
         pointerEvents: "none",
       }}
     >
       <ThreeCanvas
         width={824}
-        height={210}
+        height={185}
         gl={{ alpha: true, antialias: true }}
         camera={{ position: [-0.42, 0.65, 7.1], fov: 40, near: 0.1, far: 50 }}
         style={{ position: "absolute", inset: 0 }}

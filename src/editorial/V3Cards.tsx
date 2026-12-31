@@ -77,7 +77,8 @@ export const DmcaTerminalCard = () => {
         backgroundColor: OBSIDIAN,
         border: `1.5px solid ${HAIRLINE}`,
         padding: "32px 36px",
-        boxShadow: "0 24px 60px rgba(0, 0, 0, 0.65)",
+        boxShadow:
+          "0 0 40px rgba(139, 92, 246, 0.22), 0 24px 60px rgba(0, 0, 0, 0.65)",
         opacity: entry,
         transform: `translateY(${(1 - entry) * 34}px) scale(${drift(frame, 178)})`,
       }}
