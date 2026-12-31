@@ -62,20 +62,21 @@ export const DmcaTerminalCard = () => {
     ...clamp,
     easing: ease,
   });
+  const archived = frame >= 240 - 167;
 
   return (
     <div
       style={{
         position: "absolute",
         left: 64,
-        top: 380,
+        top: 400,
         width: 824,
-        height: 540,
+        height: "auto",
         boxSizing: "border-box",
         borderRadius: 18,
         backgroundColor: OBSIDIAN,
         border: `1.5px solid ${HAIRLINE}`,
-        padding: 36,
+        padding: "32px 36px",
         boxShadow: "0 24px 60px rgba(0, 0, 0, 0.65)",
         opacity: entry,
         transform: `translateY(${(1 - entry) * 34}px) scale(${drift(frame, 178)})`,
@@ -123,24 +124,32 @@ export const DmcaTerminalCard = () => {
       </div>
       <div
         style={{
-          marginTop: 32,
-          padding: "18px 24px",
+          marginTop: 24,
+          padding: "14px 20px",
           backgroundColor: "rgba(17, 24, 39, 0.95)",
-          border: "1px solid rgba(245, 158, 11, 0.45)",
+          border: archived
+            ? "1px solid rgba(245, 158, 11, 0.45)"
+            : `1px solid ${HAIRLINE}`,
           borderRadius: 12,
           display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
-          color: ICE_WHITE,
+          justifyContent: archived ? "space-between" : "flex-start",
+          color: archived ? ICE_WHITE : STEEL,
           fontFamily: MONO_FONT,
           fontWeight: 700,
-          fontSize: 28,
-          opacity: status,
-          transform: `translateY(${(1 - status) * 22}px)`,
+          fontSize: 24,
+          opacity: archived ? 0.65 + status * 0.35 : 0.72,
+          transform: `translateY(${archived ? (1 - status) * 12 : 0}px)`,
         }}
       >
-        <span>SKUZA • v0.9.2</span>
-        <span style={{ color: AMBER }}>ARCHIVED</span>
+        {archived ? (
+          <>
+            <span>SKUZA • v0.9.2</span>
+            <span style={{ color: AMBER }}>ARCHIVED</span>
+          </>
+        ) : (
+          <span>STATUS: PENDING ARCHIVE</span>
+        )}
       </div>
     </div>
   );
@@ -163,14 +172,15 @@ export const XPostCard = () => {
       style={{
         position: "absolute",
         left: 64,
-        top: 400,
+        top: 420,
         width: 824,
-        height: 500,
+        height: "auto",
         boxSizing: "border-box",
         borderRadius: 20,
         backgroundColor: OBSIDIAN,
         border: "1.5px solid rgba(248, 250, 252, 0.18)",
-        padding: 36,
+        padding: "32px 36px",
+        paddingBottom: 88,
         opacity: entry,
         transform: `translateY(${(1 - entry) * 34}px) scale(${drift(frame, 133)})`,
       }}
@@ -268,15 +278,15 @@ export const SecurityAlertModal = () => {
       style={{
         position: "absolute",
         left: 64,
-        top: 430,
+        top: 440,
         width: 824,
-        height: 420,
+        height: "auto",
         boxSizing: "border-box",
         borderRadius: 18,
         backgroundColor: "rgba(13, 17, 23, 0.94)",
         border: "1.5px solid rgba(245, 158, 11, 0.55)",
         borderTop: `6px solid ${AMBER}`,
-        padding: 36,
+        padding: "32px 36px",
         opacity: entry * (1 - exit),
         transform: `translateY(${(1 - entry) * 30 - exit * 24}px) scale(${drift(frame, 73)})`,
       }}
@@ -293,7 +303,7 @@ export const SecurityAlertModal = () => {
       </div>
       <div
         style={{
-          marginTop: 54,
+          marginTop: 28,
           color: ICE_WHITE,
           fontFamily: BODY_FONT,
           fontWeight: 800,
@@ -304,7 +314,7 @@ export const SecurityAlertModal = () => {
       </div>
       <div
         style={{
-          marginTop: 22,
+          marginTop: 14,
           color: ICE_WHITE,
           fontFamily: HEADLINE_FONT,
           fontSize: 64,
@@ -312,6 +322,20 @@ export const SecurityAlertModal = () => {
         }}
       >
         <SweepText progress={sweep}>STEALING PASSWORDS</SweepText>
+      </div>
+      <div
+        style={{
+          marginTop: 28,
+          paddingTop: 18,
+          borderTop: `1px solid ${HAIRLINE}`,
+          color: STEEL,
+          fontFamily: MONO_FONT,
+          fontWeight: 500,
+          fontSize: 20,
+          lineHeight: 1.4,
+        }}
+      >
+        VECTOR: CREDENTIAL HARVESTER • UNVERIFIED BINARY
       </div>
     </div>
   );

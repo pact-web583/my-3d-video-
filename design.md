@@ -41,9 +41,9 @@ Canvas: 1080 × 1920, 30 fps, 990 frames.
 - Highlight geometry: left-origin scaleX synchronized to word timestamps.
 
 ## Evidence surfaces
-- Terminal card: 824 × 540 at `(64, 380)`, radius 18px, Obsidian fill, 36px padding.
-- X post card: 824 × 500 at `(64, 400)`, radius 20px, Obsidian fill, 36px padding.
-- Security modal: 824 × 420 at `(64, 430)`, radius 18px, 36px padding.
+- Terminal card: 824px wide, compact auto height at `(64, 400)`, radius 18px, Obsidian fill, `32px 36px` padding.
+- X post card: 824px wide, compact auto height at `(64, 420)`, radius 20px, Obsidian fill, `32px 36px` padding with 88px bottom space.
+- Security modal: 824px wide, compact auto height at `(64, 440)`, radius 18px, `32px 36px` padding.
 - Security modal border: `1.5px solid rgba(245, 158, 11, 0.55)`.
 - Security modal top edge: `6px solid #F59E0B`.
 - Status strips: Surface fill, 12px radius, Amber Gold border accents.

@@ -12,6 +12,7 @@ import { Captions } from "./editorial/Captions";
 import { BODY_FONT, HEADLINE_FONT } from "./editorial/fonts";
 import { FrameGeneration } from "./editorial/FrameGeneration";
 import { AMBER, ICE_WHITE, OBSIDIAN, VIOLET } from "./editorial/palette";
+import { CadenceStage, ObsidianDepthLayer } from "./editorial/ThreeAccents";
 import {
   DmcaTerminalCard,
   SecurityAlertModal,
@@ -93,6 +94,21 @@ const rack = (frame: number, start: number, end: number, maxBlur: number) =>
     { ...clamp, easing: ease },
   );
 
+const TopContrastScrim = () => (
+  <div
+    style={{
+      position: "absolute",
+      top: 0,
+      left: 0,
+      width: 1080,
+      height: 620,
+      background:
+        "linear-gradient(to bottom, rgba(13,17,23,0.78) 0%, rgba(13,17,23,0.35) 55%, rgba(13,17,23,0) 100%)",
+      pointerEvents: "none",
+    }}
+  />
+);
+
 const BrollTrack = () => {
   const frame = useCurrentFrame();
   const dmcaFocus = rack(frame, 167, 345, 7);
@@ -104,27 +120,22 @@ const BrollTrack = () => {
     ...clamp,
     easing: ease,
   });
-  const blur = Math.max(dmcaFocus, xFocus, securityFocus, tachFocus);
+  const blur = Math.max(dmcaFocus, xFocus, securityFocus);
   const brightness = Math.min(1 - evidenceFocus * 0.55, 1 - closing * 0.28);
+  const filter =
+    frame >= 613 && frame <= 810
+      ? "blur(4px) brightness(0.38) contrast(1.08)"
+      : `blur(${blur}px) brightness(${brightness})`;
   const hookScale = interpolate(frame, [0, 166], [1, 1.06], {
     ...clamp,
     easing: ease,
   });
 
   return (
-    <AbsoluteFill style={{ backgroundColor: OBSIDIAN, filter: `blur(${blur}px) brightness(${brightness})` }}>
+    <AbsoluteFill style={{ backgroundColor: OBSIDIAN, filter }}>
       <Sequence from={0} durationInFrames={167} layout="none">
         <AbsoluteFill style={{ transform: `scale(${hookScale})` }}>
-          <Sequence from={0} durationInFrames={EVENTS.yet} layout="none">
-            <BrollVideo file="broll_hook_1.mp4" fixedScale />
-          </Sequence>
-          <Sequence
-            from={EVENTS.yet}
-            durationInFrames={167 - EVENTS.yet}
-            layout="none"
-          >
-            <BrollVideo file="broll_hook_2.mp4" fixedScale />
-          </Sequence>
+          <BrollVideo file="broll_hook_1.mp4" fixedScale />
         </AbsoluteFill>
       </Sequence>
       <Sequence
@@ -514,6 +525,7 @@ export const VodkaShort = () => {
       <BrollTrack />
       <AudioMix />
       <Sequence from={0} durationInFrames={167} layout="none">
+        <TopContrastScrim />
         <Hook />
       </Sequence>
       <Sequence
@@ -521,13 +533,18 @@ export const VodkaShort = () => {
         durationInFrames={ranges.middle1.duration}
         layout="none"
       >
+        <ObsidianDepthLayer />
         <DmcaTerminalCard />
       </Sequence>
       <Sequence from={345} durationInFrames={135} layout="none">
+        <TopContrastScrim />
         <ForkTitle />
       </Sequence>
       <Sequence from={480} durationInFrames={133} layout="none">
         <XPostCard />
+      </Sequence>
+      <Sequence from={613} durationInFrames={198} layout="none">
+        <CadenceStage />
       </Sequence>
       <FrameGeneration />
       <Sequence from={811} durationInFrames={92} layout="none">
