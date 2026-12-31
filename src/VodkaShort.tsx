@@ -2,623 +2,544 @@ import { Audio, Video } from "@remotion/media";
 import {
   AbsoluteFill,
   Easing,
-  Sequence,
   interpolate,
-  spring,
+  Sequence,
   staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
 import { Captions } from "./editorial/Captions";
-import {
-  EvidenceDocument,
-  EvidenceWorld,
-} from "./editorial/EditorialProofCard";
-import { FrameGeneration } from "./editorial/FrameGeneration";
 import { BODY_FONT, HEADLINE_FONT } from "./editorial/fonts";
+import { FrameGeneration } from "./editorial/FrameGeneration";
+import { AMBER, ICE_WHITE, OBSIDIAN, VIOLET } from "./editorial/palette";
 import {
-  BONE_CREAM,
-  CRIMSON_DEEP,
-  ICE_BLUE,
-  RUST_RED,
-  SLATE_DARK,
-  STEEL_DEEP,
-} from "./editorial/palette";
+  DmcaTerminalCard,
+  SecurityAlertModal,
+  XPostCard,
+} from "./editorial/V3Cards";
 import {
   BEATS,
   EVENTS,
   VODKA_DURATION_IN_FRAMES,
-  frameAt,
-  word,
 } from "./data/timeline";
 
-const ease = Easing.bezier(0.22, 1, 0.36, 1);
+const ranges = {
+  middle1: {
+    from: BEATS.middle1.start,
+    duration: BEATS.middle2.start - BEATS.middle1.start,
+  },
+  middle2: {
+    from: BEATS.middle2.start,
+    duration: BEATS.middle3.start - BEATS.middle2.start,
+  },
+  middle3: {
+    from: BEATS.middle3.start,
+    duration: BEATS.payoff.start - BEATS.middle3.start,
+  },
+  payoff: {
+    from: BEATS.payoff.start,
+    duration: VODKA_DURATION_IN_FRAMES - BEATS.payoff.start,
+  },
+};
+
+const ease = Easing.bezier(0.16, 1, 0.3, 1);
 const clamp = {
   extrapolateLeft: "clamp" as const,
   extrapolateRight: "clamp" as const,
 };
-const ranges = {
-  hook: { from: 0, to: BEATS.middle1.start },
-  middle1: { from: BEATS.middle1.start, to: BEATS.middle2.start },
-  middle2: { from: BEATS.middle2.start, to: BEATS.middle3.start },
-  middle3: { from: BEATS.middle3.start, to: BEATS.payoff.start },
-  payoff: { from: BEATS.payoff.start, to: VODKA_DURATION_IN_FRAMES },
-};
 
 const BrollVideo = ({
-  src,
-  duration,
-  playbackRate,
+  file,
   push = false,
-  enterFrom = 0,
-  exitTo = 0,
+  fixedScale = false,
+  maxScale = 1.03,
+  playbackRate,
 }: {
-  src: string;
-  duration: number;
-  playbackRate?: number;
+  file: string;
   push?: boolean;
-  enterFrom?: number;
-  exitTo?: number;
+  fixedScale?: boolean;
+  maxScale?: number;
+  playbackRate?: number;
 }) => {
   const frame = useCurrentFrame();
-  const entry = interpolate(frame, [0, 6], [enterFrom, 0], {
-    ...clamp,
-    easing: ease,
-  });
-  const exit = interpolate(
-    frame,
-    [Math.max(0, duration - 6), Math.max(1, duration)],
-    [0, exitTo],
-    { ...clamp, easing: ease },
-  );
-  const scale = push
-    ? interpolate(frame, [0, Math.min(153, duration)], [1, 1.04], {
-        ...clamp,
-        easing: ease,
-      })
-    : interpolate(frame, [0, 12], [1.04, 1], { ...clamp, easing: ease });
+  const { durationInFrames } = useVideoConfig();
+  const scale = fixedScale
+    ? 1
+    : push
+      ? interpolate(frame, [0, durationInFrames - 1], [1, maxScale], {
+          ...clamp,
+          easing: ease,
+        })
+      : 1;
+
   return (
-    <AbsoluteFill
-      style={{
-        transform: `translateX(${entry + exit}px) scale(${scale})`,
-      }}
-    >
+    <AbsoluteFill style={{ transform: `scale(${scale})` }}>
       <Video
-        src={staticFile(src)}
+        src={staticFile(file)}
         muted
-        objectFit="cover"
         playbackRate={playbackRate}
-        style={{ width: "100%", height: "100%", objectPosition: "50% 50%" }}
+        objectFit="cover"
+        style={{ width: "100%", height: "100%", objectFit: "cover" }}
       />
     </AbsoluteFill>
   );
 };
 
-const rack = (frame: number, from: number, to: number, blur = 6) =>
-  interpolate(frame, [from, from + 8, to - 8, to], [0, blur, blur, 0], {
+const rack = (frame: number, start: number, end: number, maxBlur: number) =>
+  interpolate(
+    frame,
+    [start, start + 8, end - 8, end],
+    [0, maxBlur, maxBlur, 0],
+    { ...clamp, easing: ease },
+  );
+
+const BrollTrack = () => {
+  const frame = useCurrentFrame();
+  const dmcaFocus = rack(frame, 167, 345, 7);
+  const xFocus = rack(frame, 480, 613, 7);
+  const securityFocus = rack(frame, 830, 903, 7);
+  const tachFocus = rack(frame, 613, 811, 3);
+  const evidenceFocus = Math.max(dmcaFocus, xFocus, securityFocus) / 7;
+  const closing = interpolate(frame, [909, 921], [0, 1], {
+    ...clamp,
+    easing: ease,
+  });
+  const blur = Math.max(dmcaFocus, xFocus, securityFocus, tachFocus);
+  const brightness = Math.min(1 - evidenceFocus * 0.55, 1 - closing * 0.28);
+  const hookScale = interpolate(frame, [0, 166], [1, 1.06], {
     ...clamp,
     easing: ease,
   });
 
-const BrollTrack = () => {
-  const frame = useCurrentFrame();
-  const proof1Start = frameAt(word("2400").startMs);
-  const securityStart = frameAt(word("fake").startMs);
-  const proofBlur = Math.max(
-    rack(frame, proof1Start, EVENTS.yet, 3),
-    rack(frame, ranges.middle1.from, ranges.middle1.to),
-    rack(frame, EVENTS.heres, ranges.middle2.to),
-    rack(frame, securityStart, EVENTS.dont - 6),
-  );
-  const tachBlur = rack(frame, ranges.middle3.from, ranges.middle3.to, 3);
-  const closing = interpolate(
-    frame,
-    [EVENTS.dont, EVENTS.dont + 10],
-    [0, 1],
-    { ...clamp, easing: ease },
-  );
-  const darkening = Math.max(proofBlur / 6, tachBlur / 3);
-  const brightness = Math.min(1 - darkening * 0.42, 1 - closing * 0.28);
-
   return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: SLATE_DARK,
-        filter: `blur(${Math.max(proofBlur, tachBlur)}px) brightness(${brightness})`,
-      }}
-    >
-      <Sequence
-        from={0}
-        durationInFrames={ranges.hook.to}
-        layout="none"
-      >
-        <Sequence
-          from={0}
-          durationInFrames={EVENTS.yet + 6}
-          layout="none"
-        >
-          <BrollVideo
-            src="broll_hook_1.mp4"
-            duration={EVENTS.yet + 6}
-            exitTo={-170}
-          />
-        </Sequence>
-        <Sequence
-          from={EVENTS.yet}
-          durationInFrames={ranges.hook.to - EVENTS.yet}
-          layout="none"
-        >
-          <BrollVideo
-            src="broll_hook_2.mp4"
-            duration={ranges.hook.to - EVENTS.yet}
-            enterFrom={170}
-          />
-        </Sequence>
+    <AbsoluteFill style={{ backgroundColor: OBSIDIAN, filter: `blur(${blur}px) brightness(${brightness})` }}>
+      <Sequence from={0} durationInFrames={167} layout="none">
+        <AbsoluteFill style={{ transform: `scale(${hookScale})` }}>
+          <Sequence from={0} durationInFrames={EVENTS.yet} layout="none">
+            <BrollVideo file="broll_hook_1.mp4" fixedScale />
+          </Sequence>
+          <Sequence
+            from={EVENTS.yet}
+            durationInFrames={167 - EVENTS.yet}
+            layout="none"
+          >
+            <BrollVideo file="broll_hook_2.mp4" fixedScale />
+          </Sequence>
+        </AbsoluteFill>
       </Sequence>
       <Sequence
         from={ranges.middle1.from}
-        durationInFrames={ranges.middle1.to - ranges.middle1.from}
+        durationInFrames={ranges.middle1.duration}
         layout="none"
       >
-        <BrollVideo
-          src="broll_mid_1.mp4"
-          duration={ranges.middle1.to - ranges.middle1.from}
-        />
+        <BrollVideo file="broll_mid_1.mp4" push />
       </Sequence>
       <Sequence
         from={ranges.middle2.from}
-        durationInFrames={ranges.middle2.to - ranges.middle2.from}
+        durationInFrames={ranges.middle2.duration}
         layout="none"
       >
-        <BrollVideo
-          src="broll_mid_2.mp4"
-          duration={ranges.middle2.to - ranges.middle2.from}
-          push
-        />
+        <BrollVideo file="broll_mid_2.mp4" push />
       </Sequence>
       <Sequence
         from={ranges.middle3.from}
-        durationInFrames={ranges.middle3.to - ranges.middle3.from}
+        durationInFrames={ranges.middle3.duration}
         layout="none"
       >
         <BrollVideo
-          src="broll_mid_3.mp4"
-          duration={ranges.middle3.to - ranges.middle3.from}
-          playbackRate={0.95}
+          file="broll_mid_3.mp4"
+          playbackRate={0.87}
+          maxScale={1.03}
         />
       </Sequence>
       <Sequence
         from={ranges.payoff.from}
-        durationInFrames={ranges.payoff.to - ranges.payoff.from}
+        durationInFrames={ranges.payoff.duration}
         layout="none"
       >
-        <BrollVideo
-          src="broll_end_1.mp4"
-          duration={ranges.payoff.to - ranges.payoff.from}
-        />
+        <BrollVideo file="broll_end_1.mp4" push />
       </Sequence>
-      {frame >= ranges.middle3.from && frame < ranges.middle3.to ? (
-        <AbsoluteFill
-          style={{ boxShadow: "inset 0 0 160px 36px rgba(26, 38, 48, 0.48)" }}
-        />
-      ) : null}
-      {frame >= ranges.payoff.from ? (
-        <AbsoluteFill
-          style={{
-            boxShadow:
-              "inset 0 0 180px 42px rgba(128, 0, 0, 0.32), inset 0 -240px 220px rgba(26, 38, 48, 0.40)",
-          }}
-        />
-      ) : null}
+      <AbsoluteFill
+        style={{
+          boxShadow:
+            "inset 0 0 150px 24px rgba(13,17,23,0.42), inset 0 -300px 220px -120px rgba(13,17,23,0.48)",
+          opacity: Math.max(tachFocus / 3, closing * 0.8),
+        }}
+      />
     </AbsoluteFill>
   );
 };
 
 const Hook = () => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const proofStart = frameAt(word("2400").startMs);
-  const nuked = frameAt(word("nuked").startMs);
-  const entry = spring({
-    frame,
-    fps,
-    config: { damping: 16, stiffness: 190 },
+  const entry = interpolate(frame, [0, 10], [0, 1], {
+    ...clamp,
+    easing: ease,
   });
-  const shake =
-    frame >= nuked ? Math.max(0, 1 - (frame - nuked) / 10) : 0;
-  const proofEntry = spring({
-    frame: Math.max(0, frame - proofStart),
-    fps,
-    config: { damping: 16, stiffness: 190 },
+  const secondEntry = interpolate(frame, [105, 115], [0, 1], {
+    ...clamp,
+    easing: ease,
   });
-  const proofExit = interpolate(
-    frame,
-    [EVENTS.yet - 8, EVENTS.yet],
-    [0, 1],
-    { ...clamp, easing: ease },
+  const count = Math.round(
+    interpolate(frame, [0, 24], [0, 2441], { ...clamp, easing: ease }),
   );
+  const drift = interpolate(frame, [0, 166], [1, 1.06], {
+    ...clamp,
+    easing: ease,
+  });
 
-  if (frame < EVENTS.yet) {
-    return (
-      <>
-        <div
-          style={{
-            position: "absolute",
-            top: 120,
-            left: 50,
-            right: 50,
-            textAlign: "center",
-            color: BONE_CREAM,
-            fontFamily: HEADLINE_FONT,
-            fontSize: 76,
-            textShadow: "0 6px 20px rgba(26, 38, 48, 0.95)",
-          }}
-        >
-          GTA 6 PC PORT
-        </div>
-        <div
-          style={{
-            position: "absolute",
-            top: 270,
-            left: 30,
-            right: 30,
-            textAlign: "center",
-            color: ICE_BLUE,
-            fontFamily: HEADLINE_FONT,
-            fontSize: 238,
-            lineHeight: 0.95,
-            textShadow: "0 9px 26px rgba(26, 38, 48, 0.96)",
-            transform: `translateX(${Math.sin(frame * 2.6) * shake * 9}px) scale(${0.72 + entry * 0.28})`,
-          }}
-        >
-          2,441
-        </div>
-        <div
-          style={{
-            position: "absolute",
-            top: 570,
-            left: "50%",
-            padding: "8px 26px 16px",
-            color: BONE_CREAM,
-            backgroundColor: RUST_RED,
-            fontFamily: HEADLINE_FONT,
-            fontSize: 86,
-            whiteSpace: "nowrap",
-            transform: `translateX(-50%) skewX(-4deg) scaleX(${entry})`,
-          }}
-        >
-          REPOS WIPED
-        </div>
-        {frame >= proofStart ? (
+  return (
+    <AbsoluteFill
+      style={{
+        opacity: entry,
+        transform: `translateY(${(1 - entry) * 28}px) scale(${drift})`,
+        transformOrigin: "64px 400px",
+      }}
+    >
+      {frame < 105 ? (
+        <>
           <div
             style={{
               position: "absolute",
-              top: 810,
-              left: 70,
-              transform: `perspective(1200px) translateX(${-proofExit * 190}px) translateY(${(1 - proofEntry) * 70}px) rotateX(${6 - proofEntry * 4.5}deg)`,
-              opacity: proofEntry * (1 - proofExit),
+              left: 64,
+              top: 310,
+              width: 824,
+              color: ICE_WHITE,
+              fontFamily: BODY_FONT,
+              fontWeight: 800,
+              fontSize: 44,
+              letterSpacing: 3,
             }}
           >
-            <EvidenceDocument
-              kind="hook"
-              width={940}
-              highlightAt={proofStart}
-            />
+            GTA 6 PC PORT
           </div>
-        ) : null}
-      </>
-    );
-  }
-
-  return (
-    <div
-      style={{
-        position: "absolute",
-        top: 250,
-        left: 50,
-        right: 50,
-        textAlign: "center",
-        fontFamily: HEADLINE_FONT,
-        color: BONE_CREAM,
-        textShadow: "0 8px 24px rgba(26, 38, 48, 0.95)",
-      }}
-    >
-      <div style={{ fontSize: 180, lineHeight: 1 }}>PC PORT</div>
-      {frame >= EVENTS.back ? (
-        <div
-          style={{
-            display: "inline-block",
-            marginTop: 80,
-            padding: "24px 30px",
-            backgroundColor: STEEL_DEEP,
-            border: `5px solid ${ICE_BLUE}`,
-            color: BONE_CREAM,
-            fontSize: 78,
-            transform: `scale(${spring({ frame: frame - EVENTS.back, fps, config: { damping: 13, stiffness: 220 } })})`,
-          }}
-        >
-          ALREADY BACK
-        </div>
+          <div
+            style={{
+              position: "absolute",
+              left: 64,
+              top: 368,
+              width: 824,
+              color: VIOLET,
+              fontFamily: HEADLINE_FONT,
+              fontSize: 156,
+              lineHeight: 1,
+              textShadow: "0 8px 32px rgba(139, 92, 246, 0.45)",
+            }}
+          >
+            {count.toLocaleString("en-US")}
+          </div>
+          <div
+            style={{
+              position: "absolute",
+              left: 64,
+              top: 544,
+              padding: "12px 28px",
+              borderRadius: 10,
+              backgroundColor: AMBER,
+              color: OBSIDIAN,
+              fontFamily: HEADLINE_FONT,
+              fontSize: 42,
+            }}
+          >
+            REPOS WIPED
+          </div>
+        </>
       ) : (
-        <div
-          style={{
-            width: 360,
-            height: 10,
-            margin: "70px auto 0",
-            backgroundColor: ICE_BLUE,
-            transform: `scaleX(${(frame - EVENTS.yet) / Math.max(1, EVENTS.back - EVENTS.yet)})`,
-          }}
-        />
+        <div style={{ opacity: secondEntry }}>
+          <div
+            style={{
+              position: "absolute",
+              left: 64,
+              top: 340,
+              width: 824,
+              color: ICE_WHITE,
+              fontFamily: HEADLINE_FONT,
+              fontSize: 112,
+              lineHeight: 1,
+            }}
+          >
+            PC PORT
+          </div>
+          <div
+            style={{
+              position: "absolute",
+              left: 64,
+              top: 472,
+              display: "flex",
+              alignItems: "center",
+              gap: 18,
+              padding: "14px 28px",
+              borderRadius: 12,
+              backgroundColor: "rgba(13, 17, 23, 0.90)",
+              border: `2px solid ${VIOLET}`,
+              color: ICE_WHITE,
+              fontFamily: BODY_FONT,
+              fontWeight: 800,
+              fontSize: 38,
+            }}
+          >
+            <span
+              style={{
+                width: 14,
+                height: 14,
+                borderRadius: "50%",
+                backgroundColor: VIOLET,
+              }}
+            />
+            ALREADY BACK
+          </div>
+        </div>
       )}
-    </div>
+    </AbsoluteFill>
   );
 };
 
-const Beat3Title = () => {
+const ForkTitle = () => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const entry = spring({
-    frame,
-    fps,
-    config: { damping: 17, stiffness: 180 },
+  const entry = interpolate(frame, [0, 10], [0, 1], {
+    ...clamp,
+    easing: ease,
   });
-  const exit = interpolate(frame, [127, 134], [0, 1], {
+  const underline = interpolate(frame, [350 - 345, 365 - 345], [0, 320], {
+    ...clamp,
+    easing: ease,
+  });
+  const drift = interpolate(frame, [0, 134], [1, 1.03], {
     ...clamp,
     easing: ease,
   });
 
   return (
-    <div
+    <AbsoluteFill
       style={{
-        position: "absolute",
-        top: 140,
-        left: 40,
-        right: 40,
-        textAlign: "center",
-        opacity: entry * (1 - exit),
-        transform: `translateY(${(1 - entry) * 34 - exit * 24}px)`,
+        opacity: entry,
+        transform: `translateY(${(1 - entry) * 24}px) scale(${drift})`,
+        transformOrigin: "64px 360px",
       }}
     >
       <div
         style={{
+          position: "absolute",
+          left: 64,
+          top: 320,
+          width: 824,
+          color: ICE_WHITE,
           fontFamily: HEADLINE_FONT,
-          fontSize: 82,
-          textShadow: "0 6px 20px rgba(26, 38, 48, 0.95)",
+          fontSize: 84,
+          lineHeight: 1.05,
         }}
       >
-        <span style={{ color: ICE_BLUE }}>VODKA </span>
-        <span style={{ color: BONE_CREAM }}>CONTINUED</span>
+        VODKA CONTINUED
+        <div
+          style={{
+            width: underline,
+            height: 4,
+            marginTop: 16,
+            backgroundColor: VIOLET,
+          }}
+        />
       </div>
       <div
         style={{
-          display: "inline-block",
-          marginTop: 22,
-          padding: "10px 18px",
-          backgroundColor: STEEL_DEEP,
-          color: BONE_CREAM,
+          position: "absolute",
+          left: 64,
+          top: 432,
+          padding: "10px 22px",
+          backgroundColor: "rgba(13, 17, 23, 0.90)",
+          border: `1.5px solid ${VIOLET}`,
+          color: ICE_WHITE,
           fontFamily: BODY_FONT,
           fontWeight: 800,
           fontSize: 28,
-          letterSpacing: "0.08em",
         }}
       >
         UNOFFICIAL FORK
-      </div>
-    </div>
-  );
-};
-
-const QuoteScene = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  if (frame < EVENTS.heres || frame >= ranges.middle2.to) return null;
-  const entry = spring({
-    frame: frame - EVENTS.heres,
-    fps,
-    config: { damping: 17, stiffness: 190 },
-  });
-  const exit = interpolate(
-    frame,
-    [ranges.middle2.to - 8, ranges.middle2.to],
-    [0, 1],
-    { ...clamp, easing: ease },
-  );
-  return (
-    <>
-      <div
-        style={{
-          position: "absolute",
-          top: 340,
-          left: 70,
-          opacity: entry * (1 - exit),
-          transform: `perspective(1200px) translateX(${(1 - entry) * 160 - exit * 100}px) rotateY(${-4 + entry * 4}deg) rotateX(${5 - entry * 3.5}deg)`,
-        }}
-      >
-        <EvidenceDocument
-          kind="quote"
-          width={940}
-          highlightAt={EVENTS.heres + 10}
-        />
-      </div>
-      {frame >= EVENTS.didnt ? (
-        <div
-          style={{
-            position: "absolute",
-            top: 1250,
-            left: 100,
-            right: 100,
-            textAlign: "center",
-            fontFamily: BODY_FONT,
-            fontWeight: 800,
-            color: BONE_CREAM,
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 24,
-              fontSize: 32,
-            }}
-          >
-            <span>NEW FORK</span>
-            <span style={{ color: ICE_BLUE, fontSize: 58 }}>×</span>
-            <span>SKUZA</span>
-          </div>
-          <div
-            style={{
-              display: "inline-block",
-              marginTop: 16,
-              padding: "12px 20px",
-              backgroundColor: CRIMSON_DEEP,
-              fontSize: 31,
-              letterSpacing: "0.045em",
-            }}
-          >
-            NO DEVELOPER CONNECTION
-          </div>
-        </div>
-      ) : null}
-    </>
-  );
-};
-
-const SecurityScene = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const start = frameAt(word("fake").startMs) - ranges.payoff.from;
-  const end = EVENTS.dont - 6 - ranges.payoff.from;
-  const entry = spring({
-    frame: Math.max(0, frame - start),
-    fps,
-    config: { damping: 16, stiffness: 200 },
-  });
-  const exit = interpolate(frame, [end - 9, end - 1], [0, 1], {
-    ...clamp,
-    easing: ease,
-  });
-  return (
-    <>
-      <div
-        style={{
-          position: "absolute",
-          top: 170,
-          left: 50,
-          right: 50,
-          textAlign: "center",
-          fontFamily: HEADLINE_FONT,
-          fontSize: 76,
-          color: BONE_CREAM,
-          textShadow: "0 6px 20px rgba(26, 38, 48, 0.95)",
-          opacity: 1 - exit,
-        }}
-      >
-        FAKE <span style={{ color: ICE_BLUE }}>MIRRORS</span>
-      </div>
-      {frame >= start ? (
-        <div
-          style={{
-            position: "absolute",
-            top: 400,
-            left: 70,
-            opacity: entry * (1 - exit),
-            transform: `perspective(1200px) translateY(${(1 - entry) * 90 - exit * 60}px) rotateX(${7 - entry * 5.5}deg) scale(${0.9 + entry * 0.1 - exit * 0.08})`,
-          }}
-        >
-          <EvidenceDocument
-            kind="security"
-            width={940}
-            highlightAt={EVENTS.passwords - ranges.payoff.from}
-          />
-        </div>
-      ) : null}
-    </>
-  );
-};
-
-const ClosingWarning = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const entry = spring({
-    frame,
-    fps,
-    config: { damping: 16, stiffness: 170 },
-  });
-  return (
-    <AbsoluteFill style={{ backgroundColor: "rgba(26, 38, 48, 0.34)" }}>
-      <div
-        style={{
-          position: "absolute",
-          top: 650,
-          left: 44,
-          right: 44,
-          textAlign: "center",
-          fontFamily: HEADLINE_FONT,
-          fontSize: 108,
-          lineHeight: 1,
-          textShadow: "0 7px 22px rgba(26, 38, 48, 0.96)",
-          transform: `translateY(${(1 - entry) * 60}px) scale(${1.16 - entry * 0.16})`,
-        }}
-      >
-        <div style={{ color: BONE_CREAM }}>FAKE FORKS.</div>
-        <div
-          style={{
-            display: "inline-block",
-            color: BONE_CREAM,
-            backgroundColor: CRIMSON_DEEP,
-            padding: "5px 20px 13px",
-            marginTop: 20,
-          }}
-        >
-          REAL MALWARE.
-        </div>
-        <div
-          style={{
-            color: ICE_BLUE,
-            fontFamily: BODY_FONT,
-            fontWeight: 800,
-            fontSize: 34,
-            letterSpacing: "0.09em",
-            marginTop: 40,
-          }}
-        >
-          DON&apos;T BURN YOUR PC
-        </div>
       </div>
     </AbsoluteFill>
   );
 };
 
-export const VodkaShort = () => {
+const SecurityScene = () => {
+  const frame = useCurrentFrame();
+  const entry = interpolate(frame, [0, 10], [0, 1], {
+    ...clamp,
+    easing: ease,
+  });
+  const exit = interpolate(frame, [81, 91], [0, 1], {
+    ...clamp,
+    easing: ease,
+  });
+
   return (
-    <AbsoluteFill style={{ backgroundColor: SLATE_DARK }}>
+    <AbsoluteFill
+      style={{
+        opacity: entry * (1 - exit),
+        transform: `translateY(${(1 - entry) * 24 - exit * 22}px)`,
+      }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          left: 64,
+          top: 320,
+          width: 824,
+          color: AMBER,
+          fontFamily: HEADLINE_FONT,
+          fontSize: 76,
+          lineHeight: 1,
+        }}
+      >
+        FAKE MIRRORS
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+const ClosingWarning = () => {
+  const frame = useCurrentFrame();
+  const entry = interpolate(frame, [0, 10], [0, 1], {
+    ...clamp,
+    easing: ease,
+  });
+
+  return (
+    <AbsoluteFill
+      style={{
+        backgroundColor: "rgba(13,17,23,0.34)",
+        opacity: entry,
+        transform: `translateY(${(1 - entry) * 36}px)`,
+      }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          left: 64,
+          top: 720,
+          width: 824,
+          color: ICE_WHITE,
+          fontFamily: HEADLINE_FONT,
+          fontSize: 96,
+          lineHeight: 1,
+        }}
+      >
+        FAKE FORKS.
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: 64,
+          top: 830,
+          width: 824,
+        }}
+      >
+        <div
+          style={{
+            display: "inline-block",
+            padding: "10px 26px",
+            backgroundColor: VIOLET,
+            borderRadius: 8,
+            color: ICE_WHITE,
+            fontFamily: HEADLINE_FONT,
+            fontSize: 96,
+            lineHeight: 1,
+          }}
+        >
+          REAL MALWARE.
+        </div>
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: 64,
+          top: 966,
+          width: 824,
+          color: AMBER,
+          fontFamily: BODY_FONT,
+          fontWeight: 800,
+          fontSize: 36,
+          letterSpacing: 3,
+        }}
+      >
+        DON&apos;T BURN YOUR PC
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+const OptionalAudio = ({
+  file,
+  volume,
+  loop = false,
+}: {
+  file: string | null;
+  volume: number;
+  loop?: boolean;
+}) => {
+  if (file === null) return null;
+  return <Audio src={staticFile(file)} volume={volume} loop={loop} />;
+};
+
+const AudioMix = () => (
+  <>
+    <Audio src={staticFile("voiceover.mp3")} volume={1} />
+    <OptionalAudio file={null} volume={0.14} loop />
+    {[
+      { at: EVENTS.yet, file: null },
+      { at: EVENTS.heres, file: null },
+      { at: EVENTS.frameGen, file: null },
+    ].map((effect) => (
+      <Sequence key={effect.at} from={effect.at} layout="none">
+        <OptionalAudio file={effect.file} volume={0.35} />
+      </Sequence>
+    ))}
+    {[
+      { at: EVENTS.back, file: null },
+      { at: EVENTS.killed, file: null },
+      { at: EVENTS.worse, file: null },
+    ].map((effect) => (
+      <Sequence key={effect.at} from={effect.at} layout="none">
+        <OptionalAudio file={effect.file} volume={0.35} />
+      </Sequence>
+    ))}
+    <Sequence from={EVENTS.didnt} layout="none">
+      <OptionalAudio file={null} volume={0.35} />
+    </Sequence>
+  </>
+);
+
+export const VodkaShort = () => {
+  useCurrentFrame();
+  return (
+    <AbsoluteFill style={{ backgroundColor: OBSIDIAN }}>
       <BrollTrack />
+      <AudioMix />
       <Sequence from={0} durationInFrames={167} layout="none">
         <Hook />
       </Sequence>
-      <EvidenceWorld from={ranges.middle1.from} to={ranges.middle1.to} />
-      <Sequence from={345} durationInFrames={135} layout="none">
-        <Beat3Title />
-      </Sequence>
-      <QuoteScene />
-      <FrameGeneration />
       <Sequence
-        from={ranges.payoff.from}
-        durationInFrames={EVENTS.dont - 6 - ranges.payoff.from}
+        from={ranges.middle1.from}
+        durationInFrames={ranges.middle1.duration}
         layout="none"
       >
+        <DmcaTerminalCard />
+      </Sequence>
+      <Sequence from={345} durationInFrames={135} layout="none">
+        <ForkTitle />
+      </Sequence>
+      <Sequence from={480} durationInFrames={133} layout="none">
+        <XPostCard />
+      </Sequence>
+      <FrameGeneration />
+      <Sequence from={811} durationInFrames={92} layout="none">
         <SecurityScene />
       </Sequence>
-      <Sequence
-        from={EVENTS.dont}
-        durationInFrames={VODKA_DURATION_IN_FRAMES - EVENTS.dont}
-        layout="none"
-      >
+      <Sequence from={830} durationInFrames={73} layout="none">
+        <SecurityAlertModal />
+      </Sequence>
+      <Sequence from={909} durationInFrames={81} layout="none">
         <ClosingWarning />
       </Sequence>
       <Captions />
-      <Audio src={staticFile("voiceover.mp3")} volume={1} />
     </AbsoluteFill>
   );
 };

@@ -1,16 +1,16 @@
 import { Easing, interpolate, useCurrentFrame } from "remotion";
 import { BEATS, EVENTS } from "../data/timeline";
-import { BODY_FONT, HEADLINE_FONT } from "./fonts";
+import { BODY_FONT, HEADLINE_FONT, MONO_FONT } from "./fonts";
 import {
-  BONE_CREAM,
-  BONE_TAN,
-  ICE_BLUE,
-  RUST_RED,
-  STEEL_DEEP,
+  AMBER,
+  CYAN,
+  ICE_WHITE,
+  STEEL,
+  VIOLET,
 } from "./palette";
 
 const realFrames = Array.from({ length: 9 }, (_, index) => index);
-const ease = Easing.bezier(0.22, 1, 0.36, 1);
+const ease = Easing.bezier(0.16, 1, 0.3, 1);
 const clamp = {
   extrapolateLeft: "clamp" as const,
   extrapolateRight: "clamp" as const,
@@ -36,11 +36,11 @@ export const FrameGeneration = () => {
     [0, 1],
     { ...clamp, easing: ease },
   );
-  const rawTravel = Math.floor(local / 3) * -18;
+  const rawTravel = Math.floor(local / 3) * -14;
   const smoothTravel = interpolate(
     frame,
     [EVENTS.frameGen, BEATS.payoff.start],
-    [rawTravel, rawTravel - 160],
+    [rawTravel, rawTravel - 150],
     { ...clamp, easing: ease },
   );
   const stripX = frame < EVENTS.frameGen ? rawTravel : smoothTravel;
@@ -61,17 +61,15 @@ export const FrameGeneration = () => {
       <div
         style={{
           position: "absolute",
-          top: 210,
-          left: 250,
-          width: 580,
-          padding: "18px 24px",
-          textAlign: "center",
-          backgroundColor: STEEL_DEEP,
-          color: BONE_CREAM,
-          fontFamily: BODY_FONT,
-          fontWeight: 800,
-          fontSize: 32,
-          letterSpacing: "0.05em",
+          left: 64,
+          top: 320,
+          padding: "12px 26px",
+          backgroundColor: "rgba(13, 17, 23, 0.90)",
+          border: `1.5px solid ${CYAN}`,
+          color: CYAN,
+          fontFamily: MONO_FONT,
+          fontWeight: 700,
+          fontSize: 28,
         }}
       >
         RTX 5060 • 8GB VRAM
@@ -80,111 +78,98 @@ export const FrameGeneration = () => {
       <div
         style={{
           position: "absolute",
-          top: 350,
-          left: 70,
-          right: 70,
-          textAlign: "center",
-          fontFamily: HEADLINE_FONT,
-          textShadow: "0 7px 22px rgba(26, 38, 48, 0.95)",
+          left: 64,
+          top: 410,
+          width: 824,
+          color: ICE_WHITE,
         }}
       >
-        {frame < EVENTS.frameGen ? (
-          <>
-            <div style={{ color: ICE_BLUE, fontSize: 230, lineHeight: 0.95 }}>
-              {rawNumber}
-            </div>
-            <div style={{ color: BONE_CREAM, fontSize: 72, marginTop: 18 }}>
-              FPS RAW
-            </div>
-            <div
-              style={{
-                color: BONE_CREAM,
-                fontFamily: BODY_FONT,
-                fontWeight: 800,
-                fontSize: 32,
-                letterSpacing: "0.12em",
-                marginTop: 24,
-              }}
-            >
-              NATIVE FRAMES ONLY
-            </div>
-          </>
-        ) : (
-          <div
-            style={{
-              transform: `translateY(${(1 - generated) * 35}px) scale(${0.88 + generated * 0.12})`,
-            }}
-          >
-            <div style={{ color: ICE_BLUE, fontSize: 138, lineHeight: 1 }}>
-              26 REAL
-            </div>
-            <div
-              style={{
-                display: "inline-block",
-                marginTop: 22,
-                padding: "8px 24px 14px",
-                color: BONE_CREAM,
-                backgroundColor: RUST_RED,
-                fontSize: 92,
-                lineHeight: 1,
-              }}
-            >
-              + FAKE FRAMES
-            </div>
-            <div
-              style={{
-                color: BONE_CREAM,
-                fontFamily: BODY_FONT,
-                fontWeight: 800,
-                fontSize: 32,
-                letterSpacing: "0.12em",
-                marginTop: 28,
-              }}
-            >
-              FRAME GEN FILLS THE GAPS
-            </div>
-          </div>
-        )}
+        <div
+          style={{
+            color: CYAN,
+            fontFamily: HEADLINE_FONT,
+            fontSize: 156,
+            lineHeight: 1,
+          }}
+        >
+          {rawNumber}
+        </div>
+        <div
+          style={{
+            marginTop: 10,
+            fontFamily: BODY_FONT,
+            fontWeight: 800,
+            fontSize: 44,
+          }}
+        >
+          FPS RAW
+        </div>
+        <div
+          style={{
+            marginTop: 18,
+            color: STEEL,
+            fontFamily: MONO_FONT,
+            fontWeight: 500,
+            fontSize: 24,
+          }}
+        >
+          NATIVE FRAMES ONLY
+        </div>
       </div>
 
       <div
         style={{
           position: "absolute",
-          top: 1000,
-          left: 80,
-          width: 920,
-          height: 250,
-          perspective: 1000,
+          left: 64,
+          top: 820,
+          width: 824,
+          height: 180,
           overflow: "hidden",
-          borderTop: `2px solid ${BONE_TAN}`,
-          borderBottom: `2px solid ${BONE_TAN}`,
+          backgroundColor: "rgba(13, 17, 23, 0.76)",
+          borderTop: `1.5px solid ${CYAN}`,
+          borderBottom: `1.5px solid ${VIOLET}`,
         }}
       >
         <div
           style={{
             position: "absolute",
-            top: 42,
-            left: 30,
+            top: 12,
+            right: 18,
+            zIndex: 2,
+            color: AMBER,
+            fontFamily: MONO_FONT,
+            fontWeight: 700,
+            fontSize: 22,
+            opacity: generated,
+          }}
+        >
+          FAKE FRAMES
+        </div>
+        <div
+          style={{
+            position: "absolute",
+            top: 50,
+            left: 24,
             display: "flex",
-            gap: 18,
-            transform: `rotateX(9deg) rotateY(-7deg) translateX(${stripX}px)`,
+            gap: 12,
+            transform: `rotateX(7deg) rotateY(-5deg) translateX(${stripX}px)`,
             transformOrigin: "50% 50%",
           }}
         >
           {realFrames.map((item) => (
-            <div key={item} style={{ display: "flex", gap: 18 }}>
+            <div key={item} style={{ display: "flex", gap: 12 }}>
               <div
                 style={{
-                  width: 154,
-                  height: 142,
+                  width: 124,
+                  height: 104,
                   flex: "0 0 auto",
                   boxSizing: "border-box",
-                  border: `4px solid ${ICE_BLUE}`,
-                  backgroundColor: "rgba(26, 38, 48, 0.70)",
-                  color: BONE_CREAM,
-                  fontFamily: BODY_FONT,
-                  fontWeight: 800,
-                  fontSize: 25,
+                  border: `3px solid ${CYAN}`,
+                  backgroundColor: "rgba(17, 24, 39, 0.90)",
+                  color: ICE_WHITE,
+                  fontFamily: MONO_FONT,
+                  fontWeight: 700,
+                  fontSize: 21,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -194,16 +179,16 @@ export const FrameGeneration = () => {
               </div>
               <div
                 style={{
-                  width: 112,
-                  height: 142,
+                  width: 88,
+                  height: 104,
                   flex: "0 0 auto",
                   boxSizing: "border-box",
-                  border: `4px solid ${RUST_RED}`,
-                  backgroundColor: "rgba(128, 0, 0, 0.48)",
-                  color: BONE_CREAM,
-                  fontFamily: BODY_FONT,
-                  fontWeight: 800,
-                  fontSize: 23,
+                  border: `3px solid ${VIOLET}`,
+                  backgroundColor: "rgba(139, 92, 246, 0.16)",
+                  color: ICE_WHITE,
+                  fontFamily: MONO_FONT,
+                  fontWeight: 700,
+                  fontSize: 20,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -217,23 +202,6 @@ export const FrameGeneration = () => {
             </div>
           ))}
         </div>
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          top: 1280,
-          left: 100,
-          right: 100,
-          display: "flex",
-          justifyContent: "space-between",
-          fontFamily: BODY_FONT,
-          fontWeight: 800,
-          fontSize: 29,
-          color: BONE_CREAM,
-        }}
-      >
-        <span>STEPPED RAW MOTION</span>
-        <span style={{ color: ICE_BLUE }}>SMOOTH INSERTION</span>
       </div>
     </div>
   );
