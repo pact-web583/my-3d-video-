@@ -6,16 +6,15 @@ import {
   BONE_TAN,
   ICE_BLUE,
   RUST_RED,
-  SLATE_DARK,
-  STEEL_MID,
+  STEEL_DEEP,
 } from "./palette";
 
 const ticks = Array.from({ length: 25 }, (_, index) => index);
+const ease = Easing.bezier(0.22, 1, 0.36, 1);
 const clamp = {
   extrapolateLeft: "clamp" as const,
   extrapolateRight: "clamp" as const,
 };
-const ease = Easing.bezier(0.22, 1, 0.36, 1);
 
 const point = (angle: number, radius: number) => {
   const radians = ((angle - 90) * Math.PI) / 180;
@@ -27,37 +26,32 @@ const point = (angle: number, radius: number) => {
 
 export const Tachometer = () => {
   const frame = useCurrentFrame();
-  if (frame < BEATS.middle3.start || frame >= BEATS.payoff.start) {
-    return null;
-  }
+  if (frame < BEATS.middle3.start || frame >= BEATS.payoff.start) return null;
 
-  const climbingNeedle = interpolate(
+  const climb = interpolate(
     frame,
     [BEATS.middle3.start, EVENTS.twentySix],
     [-110, 35],
     { ...clamp, easing: ease },
   );
-  const spikeNeedle = interpolate(
+  const spike = interpolate(
     frame,
     [EVENTS.frameGen, EVENTS.frameGen + 8],
     [35, 110],
     { ...clamp, easing: ease },
   );
-  const isFake = frame >= EVENTS.frameGen;
-  const isRaw = frame >= EVENTS.twentySix;
-  const needleAngle = isFake
-    ? spikeNeedle + Math.sin(frame * 1.9) * 1.2
-    : isRaw
+  const fake = frame >= EVENTS.frameGen;
+  const raw = frame >= EVENTS.twentySix;
+  const needle = fake
+    ? spike + Math.sin(frame * 1.9) * 1.2
+    : raw
       ? 35 + Math.sin(frame * 2.7) * 1.8
-      : climbingNeedle;
-  const arcProgress = Math.max(
-    0,
-    Math.min(100, ((needleAngle + 120) / 240) * 100),
-  );
-  const glitchStrength = isFake
+      : climb;
+  const arc = Math.max(0, Math.min(100, ((needle + 120) / 240) * 100));
+  const glitch = fake
     ? Math.max(0, 1 - (frame - EVENTS.frameGen) / 12)
     : 0;
-  const entrance = interpolate(
+  const entry = interpolate(
     frame,
     [BEATS.middle3.start, BEATS.middle3.start + 10],
     [0, 1],
@@ -68,55 +62,66 @@ export const Tachometer = () => {
     <div
       style={{
         position: "absolute",
-        top: 200,
+        top: 250,
         left: 160,
         width: 760,
         height: 760,
-        opacity: entrance,
-        transform: `translateX(${Math.sin(frame * 8.3) * glitchStrength * 5}px) scale(${0.88 + entrance * 0.12})`,
+        opacity: entry,
+        transform: `translateX(${Math.sin(frame * 8.3) * glitch * 5}px) scale(${0.9 + entry * 0.1})`,
       }}
     >
       <svg viewBox="0 0 760 760" width="760" height="760">
-        <circle
-          cx="380"
-          cy="380"
-          r="264"
-          fill={SLATE_DARK}
-          fillOpacity={0.94}
-          stroke={STEEL_MID}
-          strokeWidth="3"
+        <rect
+          x="170"
+          y="28"
+          width="420"
+          height="68"
+          rx="34"
+          fill={STEEL_DEEP}
         />
+        <text
+          x="380"
+          y="72"
+          textAnchor="middle"
+          fill={BONE_CREAM}
+          fontFamily={BODY_FONT}
+          fontWeight={800}
+          fontSize="27"
+          letterSpacing="1.5"
+        >
+          RTX 5060 • 8GB VRAM
+        </text>
         <path
-          d="M 145 525 A 280 280 0 1 1 615 525"
+          d="M 140 520 A 285 285 0 1 1 620 520"
           pathLength={100}
           fill="none"
           stroke={BONE_TAN}
-          strokeOpacity={0.28}
-          strokeWidth="20"
+          strokeOpacity={0.42}
+          strokeWidth="18"
           strokeLinecap="round"
         />
         <path
-          d="M 145 525 A 280 280 0 1 1 615 525"
+          d="M 140 520 A 285 285 0 1 1 620 520"
           pathLength={100}
           fill="none"
-          stroke={isFake ? RUST_RED : ICE_BLUE}
-          strokeWidth="20"
+          stroke={fake ? RUST_RED : ICE_BLUE}
+          strokeWidth="18"
           strokeLinecap="round"
-          strokeDasharray={`${arcProgress} 100`}
+          strokeDasharray={`${arc} 100`}
         />
         <path
-          d="M 145 525 A 280 280 0 1 1 615 525"
+          d="M 140 520 A 285 285 0 1 1 620 520"
           pathLength={100}
           fill="none"
           stroke={RUST_RED}
-          strokeWidth="20"
+          strokeWidth="18"
           strokeDasharray="18 82"
           strokeDashoffset={-82}
         />
         {ticks.map((tick) => {
           const angle = -120 + tick * 10;
-          const outer = point(angle, 230);
-          const inner = point(angle, tick % 4 === 0 ? 202 : 214);
+          const outer = point(angle, 234);
+          const inner = point(angle, tick % 4 === 0 ? 204 : 216);
           return (
             <line
               key={tick}
@@ -129,53 +134,49 @@ export const Tachometer = () => {
             />
           );
         })}
-        <g transform={`rotate(${needleAngle} 380 380)`}>
+        <g transform={`rotate(${needle} 380 380)`}>
           <line
             x1="380"
             y1="402"
             x2="380"
-            y2="154"
-            stroke={isFake ? RUST_RED : ICE_BLUE}
+            y2="150"
+            stroke={fake ? RUST_RED : ICE_BLUE}
             strokeWidth="10"
             strokeLinecap="round"
           />
         </g>
-        <circle cx="380" cy="380" r="25" fill={BONE_CREAM} />
-        <circle cx="380" cy="380" r="11" fill={SLATE_DARK} />
+        <rect
+          x="368"
+          y="368"
+          width="24"
+          height="24"
+          fill={BONE_CREAM}
+          transform="rotate(45 380 380)"
+        />
+        {fake ? (
+          <rect x="194" y="500" width="372" height="82" fill={RUST_RED} />
+        ) : null}
         <text
           x="380"
-          y="92"
+          y="562"
           textAnchor="middle"
-          fill={BONE_CREAM}
+          fill={fake ? BONE_CREAM : ICE_BLUE}
+          fontFamily={HEADLINE_FONT}
+          fontSize={fake ? 58 : 76}
+        >
+          {fake ? "FAKE FRAMES" : raw ? "26 FPS" : "NATIVE INPUT"}
+        </text>
+        <text
+          x="380"
+          y="626"
+          textAnchor="middle"
+          fill={fake ? ICE_BLUE : BONE_CREAM}
           fontFamily={BODY_FONT}
           fontWeight={800}
-          fontSize="30"
-          letterSpacing="2"
-        >
-          8-GIG RTX 5060
-        </text>
-        <text
-          x="380"
-          y="560"
-          textAnchor="middle"
-          fill={isFake ? RUST_RED : ICE_BLUE}
-          fontFamily={HEADLINE_FONT}
-          fontSize="58"
-          letterSpacing="1"
-        >
-          {isFake ? "FAKE FRAMES" : isRaw ? "26 FPS RAW" : "RAW GAMEPLAY"}
-        </text>
-        <text
-          x="380"
-          y="612"
-          textAnchor="middle"
-          fill={BONE_TAN}
-          fontFamily={BODY_FONT}
-          fontWeight={700}
-          fontSize="24"
+          fontSize="27"
           letterSpacing="3"
         >
-          {isFake ? "FRAME GEN ENGAGED" : "NATIVE PERFORMANCE"}
+          {fake ? "FRAME GEN" : raw ? "RAW NATIVE" : "MEASURING"}
         </text>
       </svg>
     </div>

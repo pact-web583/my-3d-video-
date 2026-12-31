@@ -42,6 +42,7 @@ export const EVENTS = {
   passwords: frameAt(word("passwords").startMs),
   dont: frameAt(word("Don't").startMs),
   dmca: frameAt(word("DMCA").startMs),
+  skuza: frameAt(word("Skuza").startMs),
   vodka: frameAt(word("Vodka").startMs),
   raw: frameAt(word("raw").startMs),
   version: frameAt(word("version").startMs),

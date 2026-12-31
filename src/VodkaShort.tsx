@@ -1,5 +1,4 @@
 import { Audio, Video } from "@remotion/media";
-import type { ReactNode } from "react";
 import {
   AbsoluteFill,
   Easing,
@@ -11,9 +10,9 @@ import {
   useVideoConfig,
 } from "remotion";
 import { Captions } from "./editorial/Captions";
-import { ProofCameraCard } from "./editorial/ProofCameraCard";
+import { EditorialProofCard } from "./editorial/EditorialProofCard";
 import { Tachometer } from "./editorial/Tachometer";
-import { HEADLINE_FONT } from "./editorial/fonts";
+import { BODY_FONT, HEADLINE_FONT } from "./editorial/fonts";
 import {
   BONE_CREAM,
   CRIMSON_DEEP,
@@ -25,7 +24,6 @@ import {
 import {
   BEATS,
   EVENTS,
-  PROOF_SIZES,
   VODKA_DURATION_IN_FRAMES,
   frameAt,
   word,
@@ -36,41 +34,42 @@ const clamp = {
   extrapolateLeft: "clamp" as const,
   extrapolateRight: "clamp" as const,
 };
-
-const OPTIONAL_AUDIO = {
-  music: null as string | null,
-  whoosh: null as string | null,
-  slam: null as string | null,
-  click: null as string | null,
+const ranges = {
+  hook: { from: 0, to: BEATS.middle1.start },
+  middle1: { from: BEATS.middle1.start, to: BEATS.middle2.start },
+  middle2: { from: BEATS.middle2.start, to: BEATS.middle3.start },
+  middle3: { from: BEATS.middle3.start, to: BEATS.payoff.start },
+  payoff: { from: BEATS.payoff.start, to: VODKA_DURATION_IN_FRAMES },
 };
 
-const clips = [
-  { src: "broll_hook_1.mp4", from: 0, to: EVENTS.yet },
-  { src: "broll_hook_2.mp4", from: EVENTS.yet, to: BEATS.middle1.start },
-  {
-    src: "broll_mid_1.mp4",
-    from: BEATS.middle1.start,
-    to: BEATS.middle2.start,
-  },
-  {
-    src: "broll_mid_2.mp4",
-    from: BEATS.middle2.start,
-    to: BEATS.middle3.start,
-  },
-  {
-    src: "broll_mid_3.mp4",
-    from: BEATS.middle3.start,
-    to: BEATS.payoff.start,
-    playbackRate: 0.9,
-  },
-  {
-    src: "broll_end_1.mp4",
-    from: BEATS.payoff.start,
-    to: VODKA_DURATION_IN_FRAMES,
-  },
-];
+const BrollVideo = ({
+  src,
+  duration,
+  playbackRate,
+}: {
+  src: string;
+  duration: number;
+  playbackRate?: number;
+}) => {
+  const frame = useCurrentFrame();
+  const scale = interpolate(frame, [0, Math.max(1, duration - 1)], [1, 1.06], {
+    ...clamp,
+    easing: ease,
+  });
+  return (
+    <AbsoluteFill style={{ transform: `scale(${scale})` }}>
+      <Video
+        src={staticFile(src)}
+        muted
+        objectFit="cover"
+        playbackRate={playbackRate}
+        style={{ width: "100%", height: "100%", objectPosition: "50% 50%" }}
+      />
+    </AbsoluteFill>
+  );
+};
 
-const focusAmount = (frame: number, from: number, to: number) =>
+const rack = (frame: number, from: number, to: number) =>
   interpolate(frame, [from, from + 8, to - 8, to], [0, 1, 1, 0], {
     ...clamp,
     easing: ease,
@@ -79,52 +78,96 @@ const focusAmount = (frame: number, from: number, to: number) =>
 const BrollTrack = () => {
   const frame = useCurrentFrame();
   const proof1Start = frameAt(word("2400").startMs);
-  const focus = Math.max(
-    focusAmount(frame, proof1Start, BEATS.hook.end),
-    focusAmount(frame, BEATS.middle1.start, BEATS.middle1.end),
-    focusAmount(frame, BEATS.middle2.start, BEATS.middle2.end),
-    focusAmount(frame, EVENTS.passwords, EVENTS.dont + 21),
+  const proofFocus = Math.max(
+    rack(frame, proof1Start, EVENTS.yet),
+    rack(frame, ranges.middle1.from, ranges.middle1.to),
+    rack(frame, EVENTS.heres, ranges.middle2.to),
+    rack(frame, EVENTS.passwords, EVENTS.dont + 8),
   );
-  const blur = interpolate(focus, [0, 1], [0, 4]);
-  const brightness = interpolate(focus, [0, 1], [1, 0.74]);
+  const tachFocus = rack(frame, ranges.middle3.from, ranges.middle3.to);
+  const blur = Math.max(proofFocus * 6, tachFocus * 3);
+  const brightness = Math.min(
+    1 - proofFocus * 0.45,
+    1 - tachFocus * 0.35,
+  );
 
   return (
     <AbsoluteFill
       style={{
-        filter: `blur(${blur}px) brightness(${brightness})`,
         backgroundColor: SLATE_DARK,
+        filter: `blur(${blur}px) brightness(${brightness})`,
       }}
     >
-      {clips.map((clip) => (
+      <Sequence
+        from={ranges.hook.from}
+        durationInFrames={ranges.hook.to - ranges.hook.from}
+        layout="none"
+      >
+        <Sequence from={0} durationInFrames={EVENTS.yet} layout="none">
+          <BrollVideo src="broll_hook_1.mp4" duration={EVENTS.yet} />
+        </Sequence>
         <Sequence
-          key={clip.src}
-          from={clip.from}
-          durationInFrames={clip.to - clip.from}
+          from={EVENTS.yet}
+          durationInFrames={ranges.hook.to - EVENTS.yet}
           layout="none"
         >
-          <AbsoluteFill>
-            <Video
-              src={staticFile(clip.src)}
-              muted
-              objectFit="cover"
-              playbackRate={clip.playbackRate}
-              style={{ width: "100%", height: "100%" }}
-            />
-          </AbsoluteFill>
+          <BrollVideo
+            src="broll_hook_2.mp4"
+            duration={ranges.hook.to - EVENTS.yet}
+          />
         </Sequence>
-      ))}
-      {frame >= BEATS.middle3.start && frame < BEATS.payoff.start ? (
+      </Sequence>
+      <Sequence
+        from={ranges.middle1.from}
+        durationInFrames={ranges.middle1.to - ranges.middle1.from}
+        layout="none"
+      >
+        <BrollVideo
+          src="broll_mid_1.mp4"
+          duration={ranges.middle1.to - ranges.middle1.from}
+        />
+      </Sequence>
+      <Sequence
+        from={ranges.middle2.from}
+        durationInFrames={ranges.middle2.to - ranges.middle2.from}
+        layout="none"
+      >
+        <BrollVideo
+          src="broll_mid_2.mp4"
+          duration={ranges.middle2.to - ranges.middle2.from}
+        />
+      </Sequence>
+      <Sequence
+        from={ranges.middle3.from}
+        durationInFrames={ranges.middle3.to - ranges.middle3.from}
+        layout="none"
+      >
+        <BrollVideo
+          src="broll_mid_3.mp4"
+          duration={ranges.middle3.to - ranges.middle3.from}
+          playbackRate={0.95}
+        />
+      </Sequence>
+      <Sequence
+        from={ranges.payoff.from}
+        durationInFrames={ranges.payoff.to - ranges.payoff.from}
+        layout="none"
+      >
+        <BrollVideo
+          src="broll_end_1.mp4"
+          duration={ranges.payoff.to - ranges.payoff.from}
+        />
+      </Sequence>
+      {frame >= ranges.middle3.from && frame < ranges.middle3.to ? (
         <AbsoluteFill
-          style={{
-            boxShadow: "inset 0 0 150px 35px rgba(26, 38, 48, 0.48)",
-          }}
+          style={{ boxShadow: "inset 0 0 160px 36px rgba(26, 38, 48, 0.48)" }}
         />
       ) : null}
-      {frame >= BEATS.payoff.start ? (
+      {frame >= ranges.payoff.from ? (
         <AbsoluteFill
           style={{
             boxShadow:
-              "inset 0 0 180px 45px rgba(128, 0, 0, 0.36), inset 0 -240px 220px rgba(26, 38, 48, 0.44)",
+              "inset 0 0 180px 42px rgba(128, 0, 0, 0.32), inset 0 -240px 220px rgba(26, 38, 48, 0.40)",
           }}
         />
       ) : null}
@@ -132,61 +175,71 @@ const BrollTrack = () => {
   );
 };
 
-const Headline = ({
-  children,
-  from,
-  to,
-  top = 124,
-  size = 78,
-}: {
-  children: ReactNode;
-  from: number;
-  to: number;
-  top?: number;
-  size?: number;
-}) => {
+const HookHeadline = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  if (frame < from || frame >= to) return null;
-  const entrance = spring({
-    frame: frame - from,
+  if (frame >= EVENTS.back) return null;
+  const entry = spring({
+    frame,
     fps,
     config: { damping: 16, stiffness: 180 },
+  });
+  const slash = interpolate(frame, [0, 8], [0, 1], {
+    ...clamp,
+    easing: ease,
   });
   return (
     <div
       style={{
         position: "absolute",
-        top,
-        left: 54,
-        right: 54,
-        color: BONE_CREAM,
-        fontFamily: HEADLINE_FONT,
-        fontSize: size,
-        lineHeight: 0.98,
-        letterSpacing: "-0.02em",
+        top: 112,
+        left: 48,
+        right: 48,
         textAlign: "center",
+        fontFamily: HEADLINE_FONT,
+        color: BONE_CREAM,
         textShadow: "0 6px 20px rgba(26, 38, 48, 0.95)",
-        transform: `translateY(${(1 - entrance) * 32}px) scale(${0.92 + entrance * 0.08})`,
+        transform: `translateY(${(1 - entry) * 32}px) scale(${0.92 + entry * 0.08})`,
       }}
     >
-      {children}
+      <div style={{ fontSize: 84, lineHeight: 1 }}>GTA 6 PC PORT</div>
+      <div
+        style={{
+          position: "relative",
+          display: "inline-flex",
+          marginTop: 16,
+          padding: "0 24px 10px",
+          fontSize: 122,
+          lineHeight: 1,
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            backgroundColor: RUST_RED,
+            transform: `scaleX(${slash}) skewX(-5deg)`,
+            transformOrigin: "0% 50%",
+          }}
+        />
+        <span style={{ position: "relative" }}>WIPED</span>
+      </div>
     </div>
   );
 };
 
-const SlamBadge = ({
+const ImpactBadge = ({
   at,
   to,
   text,
   top,
-  paper = false,
+  kind,
 }: {
   at: number;
   to: number;
   text: string;
   top: number;
-  paper?: boolean;
+  kind: "steel" | "paper" | "crimson";
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -196,22 +249,27 @@ const SlamBadge = ({
     fps,
     config: { damping: 12, stiffness: 230 },
   });
+  const colors =
+    kind === "steel"
+      ? { background: STEEL_DEEP, border: ICE_BLUE, text: BONE_CREAM }
+      : kind === "paper"
+        ? { background: BONE_CREAM, border: CRIMSON_DEEP, text: CRIMSON_DEEP }
+        : { background: CRIMSON_DEEP, border: BONE_CREAM, text: BONE_CREAM };
   return (
     <div
       style={{
         position: "absolute",
         top,
         left: "50%",
-        padding: "20px 34px",
+        padding: "20px 32px",
         whiteSpace: "nowrap",
-        backgroundColor: paper ? BONE_CREAM : STEEL_DEEP,
-        color: paper ? CRIMSON_DEEP : BONE_CREAM,
-        border: paper ? `7px solid ${CRIMSON_DEEP}` : `2px solid ${ICE_BLUE}`,
+        backgroundColor: colors.background,
+        color: colors.text,
+        border: `6px solid ${colors.border}`,
         fontFamily: HEADLINE_FONT,
-        fontSize: paper ? 58 : 64,
-        letterSpacing: "0.01em",
-        boxShadow: "12px 16px 0 rgba(26, 38, 48, 0.42)",
-        transform: `translateX(-50%) rotate(${paper ? -7 : -2}deg) scale(${1.45 - impact * 0.45})`,
+        fontSize: 60,
+        boxShadow: "12px 16px 0 rgba(26, 38, 48, 0.40)",
+        transform: `translateX(-50%) rotate(${kind === "paper" ? -7 : -3}deg) scale(${1.4 - impact * 0.4})`,
       }}
     >
       {text}
@@ -219,43 +277,71 @@ const SlamBadge = ({
   );
 };
 
-const NotBySkuza = () => {
+const ForkIntro = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  if (frame < EVENTS.didnt || frame >= BEATS.middle2.end) return null;
-  const impact = spring({
-    frame: frame - EVENTS.didnt,
+  if (frame < ranges.middle2.from || frame >= EVENTS.heres) return null;
+  const entry = spring({
+    frame: frame - ranges.middle2.from,
     fps,
-    config: { damping: 13, stiffness: 240 },
+    config: { damping: 17, stiffness: 180 },
+  });
+  const branchAt = frameAt(word("fork").startMs);
+  const branch = interpolate(frame, [branchAt, branchAt + 12], [0, 1], {
+    ...clamp,
+    easing: ease,
   });
   return (
-    <div
-      style={{
-        position: "absolute",
-        top: 900,
-        left: 0,
-        right: 0,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 24,
-        color: CRIMSON_DEEP,
-        fontFamily: HEADLINE_FONT,
-        fontSize: 66,
-        textShadow: `0 3px 0 ${BONE_CREAM}`,
-        transform: `scale(${1.35 - impact * 0.35}) rotate(-3deg)`,
-      }}
-    >
-      <svg width="82" height="82" viewBox="0 0 82 82">
+    <>
+      <div
+        style={{
+          position: "absolute",
+          top: 132,
+          left: 42,
+          right: 42,
+          textAlign: "center",
+          fontFamily: HEADLINE_FONT,
+          fontSize: 82,
+          lineHeight: 1,
+          textShadow: "0 6px 20px rgba(26, 38, 48, 0.95)",
+          transform: `translateY(${(1 - entry) * 30}px)`,
+        }}
+      >
+        <span style={{ color: ICE_BLUE }}>VODKA </span>
+        <span style={{ color: BONE_CREAM }}>CONTINUED</span>
+      </div>
+      <svg
+        viewBox="0 0 560 250"
+        width="560"
+        height="250"
+        style={{ position: "absolute", top: 370, left: 260 }}
+      >
         <path
-          d="M 12 12 L 70 70 M 70 12 L 12 70"
-          stroke={CRIMSON_DEEP}
-          strokeWidth="13"
+          d="M 80 42 L 80 198 M 80 96 C 80 96 170 96 238 48 M 80 148 C 80 148 188 148 278 198"
+          pathLength={1}
+          fill="none"
+          stroke={ICE_BLUE}
+          strokeWidth="10"
           strokeLinecap="square"
+          strokeDasharray={1}
+          strokeDashoffset={1 - branch}
         />
+        <rect x="64" y="26" width="32" height="32" fill={BONE_CREAM} />
+        <rect x="222" y="32" width="32" height="32" fill={BONE_CREAM} />
+        <rect x="262" y="182" width="32" height="32" fill={BONE_CREAM} />
+        <rect x="322" y="72" width="220" height="70" fill={STEEL_DEEP} />
+        <text
+          x="432"
+          y="119"
+          textAnchor="middle"
+          fill={BONE_CREAM}
+          fontFamily={HEADLINE_FONT}
+          fontSize="42"
+        >
+          NEW FORK
+        </text>
       </svg>
-      <span>NOT BY SKUZA</span>
-    </div>
+    </>
   );
 };
 
@@ -263,202 +349,144 @@ const ClosingWarning = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   if (frame < EVENTS.dont) return null;
-  const entrance = spring({
+  const entry = spring({
     frame: frame - EVENTS.dont,
     fps,
     config: { damping: 15, stiffness: 170 },
   });
   return (
-    <div
-      style={{
-        position: "absolute",
-        top: 1080,
-        left: 48,
-        right: 48,
-        textAlign: "center",
-        fontFamily: HEADLINE_FONT,
-        fontSize: 102,
-        lineHeight: 0.98,
-        letterSpacing: "-0.02em",
-        textShadow: "0 7px 22px rgba(26, 38, 48, 0.96)",
-        transform: `translateY(${(1 - entrance) * 54}px) scale(${0.84 + entrance * 0.16})`,
-      }}
-    >
-      <div style={{ color: BONE_CREAM }}>FAKE FORKS.</div>
-      <div style={{ color: RUST_RED }}>REAL MALWARE.</div>
-    </div>
-  );
-};
-
-const OptionalAudio = ({
-  file,
-  volume,
-  at = 0,
-  loop = false,
-}: {
-  file: string | null;
-  volume: number;
-  at?: number;
-  loop?: boolean;
-}) => {
-  if (!file) return null;
-  return (
-    <Sequence
-      from={at}
-      durationInFrames={VODKA_DURATION_IN_FRAMES - at}
-      layout="none"
-    >
-      <Audio src={staticFile(file)} volume={volume} loop={loop} />
-    </Sequence>
+    <AbsoluteFill style={{ backgroundColor: "rgba(26, 38, 48, 0.20)" }}>
+      <div
+        style={{
+          position: "absolute",
+          top: 790,
+          left: 46,
+          right: 46,
+          textAlign: "center",
+          fontFamily: HEADLINE_FONT,
+          fontSize: 106,
+          lineHeight: 1,
+          textShadow: "0 7px 22px rgba(26, 38, 48, 0.96)",
+          transform: `translateY(${(1 - entry) * 52}px) scale(${0.86 + entry * 0.14})`,
+        }}
+      >
+        <div style={{ color: BONE_CREAM }}>FAKE FORKS.</div>
+        <div
+          style={{
+            display: "inline-block",
+            color: BONE_CREAM,
+            backgroundColor: CRIMSON_DEEP,
+            padding: "4px 20px 12px",
+            marginTop: 18,
+            transform: "rotate(-2deg)",
+          }}
+        >
+          REAL MALWARE.
+        </div>
+        <div
+          style={{
+            color: ICE_BLUE,
+            fontFamily: BODY_FONT,
+            fontWeight: 800,
+            fontSize: 34,
+            letterSpacing: "0.09em",
+            marginTop: 36,
+          }}
+        >
+          DON&apos;T BURN YOUR PC
+        </div>
+      </div>
+    </AbsoluteFill>
   );
 };
 
 export const VodkaShort = () => {
+  const proof1Start = frameAt(word("2400").startMs);
   return (
     <AbsoluteFill style={{ backgroundColor: SLATE_DARK }}>
       <BrollTrack />
+      <HookHeadline />
+      <ForkIntro />
 
-      <Headline from={0} to={BEATS.middle1.start} size={82}>
-        GTA 6 PC PORT
-        <div style={{ color: ICE_BLUE, fontSize: 112 }}>WIPED</div>
-      </Headline>
-      <Headline
-        from={BEATS.middle2.start}
-        to={BEATS.middle2.end}
-        size={76}
-      >
-        VODKA CONTINUED
-      </Headline>
-      <Headline from={EVENTS.worse} to={EVENTS.dont} size={88}>
-        FAKE MIRRORS
-      </Headline>
-
-      <ProofCameraCard
-        source="proof_1.png"
-        sourceWidth={PROOF_SIZES.proof1.width}
-        sourceHeight={PROOF_SIZES.proof1.height}
-        from={frameAt(word("2400").startMs)}
-        to={BEATS.hook.end}
-        top={620}
-        targetFrom={{ x: 47, y: 72, width: 28, height: 36 }}
-        panStart={frameAt(word("2400").startMs)}
-        panEnd={frameAt(word("2400").startMs) + 10}
-        highlights={[
-          {
-            at: frameAt(word("2400").startMs) + 6,
-            target: { x: 47, y: 72, width: 28, height: 36 },
-            color: ICE_BLUE,
-          },
-        ]}
+      <EditorialProofCard
+        from={proof1Start}
+        to={EVENTS.yet}
+        top={560}
+        receipt={{
+          badge: "GITHUB DMCA LOG • DEC 22",
+          title: "Take-Two DMCA Takes Down GTA 6 PC Port Vodka",
+          highlight: "2,441 GITHUB REPOS",
+          highlightAt: proof1Start + 10,
+        }}
       />
-      <ProofCameraCard
-        source="proof_2.png"
-        sourceWidth={PROOF_SIZES.proof2.width}
-        sourceHeight={PROOF_SIZES.proof2.height}
-        from={BEATS.middle1.start}
-        to={BEATS.middle1.end}
-        top={570}
-        targetFrom={{ x: 52, y: 35, width: 38, height: 18 }}
-        targetTo={{ x: 78, y: 74, width: 18, height: 26 }}
-        panStart={EVENTS.dmca}
-        panEnd={EVENTS.killed}
-        highlights={[
-          {
-            at: EVENTS.dmca,
-            target: { x: 52, y: 35, width: 38, height: 18 },
-            color: ICE_BLUE,
-          },
-          {
-            at: EVENTS.killed,
-            target: { x: 78, y: 74, width: 18, height: 26 },
-            color: RUST_RED,
-          },
-        ]}
+      <EditorialProofCard
+        from={ranges.middle1.from}
+        to={ranges.middle1.to}
+        top={430}
+        receipt={{
+          badge: "PUBLIC DMCA REPOSITORY • DEC 22",
+          title: "GitHub disabled the entire network of 2,441 repositories",
+          highlight: "2,441 REPOSITORIES",
+          highlightAt: EVENTS.dmca,
+        }}
+        alternateAt={EVENTS.skuza}
+        alternate={{
+          badge: "PUBLIC DMCA REPOSITORY • DEC 22",
+          title: "VERSION 0.9.2",
+          body: "Skuza's final public project state.",
+          highlight: "FINAL BUILD",
+          highlightAt: EVENTS.skuza + 8,
+        }}
       />
-      <ProofCameraCard
-        source="proof_3.png"
-        sourceWidth={PROOF_SIZES.proof3.width}
-        sourceHeight={PROOF_SIZES.proof3.height}
-        from={BEATS.middle2.start}
-        to={BEATS.middle2.end}
-        top={600}
-        imageWidth={940}
-        cropRatio={0.44}
-        targetFrom={{ x: 65, y: 20, width: 22, height: 20 }}
-        panStart={BEATS.middle2.start}
-        panEnd={BEATS.middle2.start + 10}
-        pushFrame={EVENTS.heres}
-        highlights={[
-          {
-            at: EVENTS.vodka,
-            target: { x: 65, y: 20, width: 22, height: 20 },
-            color: RUST_RED,
-          },
-        ]}
+      <EditorialProofCard
+        from={EVENTS.heres}
+        to={ranges.middle2.to}
+        top={450}
+        receipt={{
+          badge: "@SKUZA ON X • DEC 24",
+          title: "VODKA has been discontinued.",
+          body: "I will no longer be developing, maintaining or distributing the project.",
+          highlight: "DISCONTINUED",
+          highlightAt: EVENTS.heres + 10,
+        }}
+      />
+      <EditorialProofCard
+        from={EVENTS.passwords}
+        to={EVENTS.dont + 8}
+        top={500}
+        receipt={{
+          badge: "SECURITY WARNING • FAKE MIRRORS",
+          title: "VODKA GTA 6 PC Port Is Back Under a New Name — Fake Version",
+          highlight: "STEALS PASSWORDS",
+          highlightAt: EVENTS.passwords + 10,
+        }}
       />
 
       <Tachometer />
-
-      <ProofCameraCard
-        source="proof_4.png"
-        sourceWidth={PROOF_SIZES.proof4.width}
-        sourceHeight={PROOF_SIZES.proof4.height}
-        from={EVENTS.passwords}
-        to={EVENTS.dont + 21}
-        top={620}
-        targetFrom={{ x: 28, y: 82, width: 28, height: 28 }}
-        panStart={EVENTS.passwords}
-        panEnd={EVENTS.passwords + 10}
-        highlights={[
-          {
-            at: EVENTS.passwords + 4,
-            target: { x: 28, y: 82, width: 28, height: 28 },
-            color: RUST_RED,
-          },
-        ]}
-      />
-
-      <SlamBadge
+      <ImpactBadge
         at={EVENTS.back}
-        to={BEATS.middle1.start}
+        to={ranges.middle1.from}
         text="ALREADY BACK"
-        top={1280}
+        top={1260}
+        kind="steel"
       />
-      <SlamBadge
+      <ImpactBadge
         at={EVENTS.killed}
-        to={BEATS.middle1.end}
+        to={ranges.middle1.to}
         text="DMCA TERMINATED"
-        top={940}
-        paper
+        top={1100}
+        kind="paper"
       />
-      <NotBySkuza />
-      <ClosingWarning />
-
-      <Captions />
-
-      <Audio src={staticFile("voiceover.mp3")} volume={1} />
-      <OptionalAudio file={OPTIONAL_AUDIO.music} volume={0.14} loop />
-      {[EVENTS.yet, EVENTS.heres, EVENTS.frameGen].map((at) => (
-        <OptionalAudio
-          key={`whoosh-${at}`}
-          file={OPTIONAL_AUDIO.whoosh}
-          volume={0.35}
-          at={at}
-        />
-      ))}
-      {[EVENTS.back, EVENTS.killed, EVENTS.worse].map((at) => (
-        <OptionalAudio
-          key={`slam-${at}`}
-          file={OPTIONAL_AUDIO.slam}
-          volume={0.35}
-          at={at}
-        />
-      ))}
-      <OptionalAudio
-        file={OPTIONAL_AUDIO.click}
-        volume={0.35}
+      <ImpactBadge
         at={EVENTS.didnt}
+        to={ranges.middle2.to}
+        text="NOT BY SKUZA"
+        top={1180}
+        kind="crimson"
       />
+      <ClosingWarning />
+      <Captions />
+      <Audio src={staticFile("voiceover.mp3")} volume={1} />
     </AbsoluteFill>
   );
 };

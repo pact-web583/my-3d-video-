@@ -12,7 +12,6 @@ import { BONE_CREAM, ICE_BLUE, RUST_RED } from "./palette";
 const pages = Array.from({ length: Math.ceil(WORDS.length / 3) }, (_, index) =>
   WORDS.slice(index * 3, index * 3 + 3),
 );
-
 const dangerWords = new Set([
   "WIPED",
   "2400",
@@ -25,15 +24,20 @@ const dangerWords = new Set([
   "MALWARE",
   "BURN",
 ]);
+const ease = Easing.bezier(0.22, 1, 0.36, 1);
+const clamp = {
+  extrapolateLeft: "clamp" as const,
+  extrapolateRight: "clamp" as const,
+};
 
-const normalized = (text: string) =>
+const normalize = (text: string) =>
   text.toUpperCase().replace(/[.,!?]+$/g, "");
 
 const displayWord = (text: string) => {
-  const word = normalized(text);
-  if (word === "2400") return "2,400";
-  if (word === "8GB") return "8-GIG";
-  if (word === "FRAMEGEN") return "FRAME GEN";
+  const value = normalize(text);
+  if (value === "2400") return "2,400";
+  if (value === "8GB") return "8-GIG";
+  if (value === "FRAMEGEN") return "FRAME GEN";
   return text.toUpperCase();
 };
 
@@ -56,7 +60,7 @@ export const Captions = () => {
           right: 0,
           height: 320,
           background:
-            "linear-gradient(to top, rgba(26, 38, 48, 0.78), rgba(26, 38, 48, 0))",
+            "linear-gradient(to top, rgba(26, 38, 48, 0.80), rgba(26, 38, 48, 0))",
         }}
       />
       {pageIndex >= 0 ? (
@@ -73,12 +77,11 @@ export const Captions = () => {
             flexWrap: "wrap",
             columnGap: "0.24em",
             fontFamily: HEADLINE_FONT,
-            fontWeight: 400,
             fontSize: 64,
-            lineHeight: 1.05,
+            lineHeight: 1.08,
             letterSpacing: "-0.02em",
             textAlign: "center",
-            textShadow: `0 4px 16px rgba(26, 38, 48, 0.95)`,
+            textShadow: "0 4px 16px rgba(26, 38, 48, 0.95)",
             color: BONE_CREAM,
             opacity: spring({
               frame: frame - frameAt(pages[pageIndex][0].startMs),
@@ -88,31 +91,50 @@ export const Captions = () => {
           }}
         >
           {pages[pageIndex].map((word, index) => {
+            const start = frameAt(word.startMs);
             const active = timeMs >= word.startMs && timeMs <= word.endMs;
-            const danger = dangerWords.has(normalized(word.text));
-            const pop = active
-              ? interpolate(
-                  frame,
-                  [frameAt(word.startMs), frameAt(word.startMs) + 3],
-                  [1, 1.08],
-                  {
-                    extrapolateLeft: "clamp",
-                    extrapolateRight: "clamp",
-                    easing: Easing.bezier(0.22, 1, 0.36, 1),
-                  },
-                )
+            const danger = dangerWords.has(normalize(word.text));
+            const popping = frame >= start && frame <= start + 4;
+            const pop = popping
+              ? interpolate(frame, [start, start + 2, start + 4], [0.92, 1.08, 1], {
+                  ...clamp,
+                  easing: ease,
+                })
               : 1;
+            const swipe = danger
+              ? interpolate(frame, [start, start + 4], [0, 1], {
+                  ...clamp,
+                  easing: ease,
+                })
+              : 0;
+
             return (
               <span
                 key={`${pageIndex}-${index}`}
                 style={{
+                  position: "relative",
                   display: "inline-block",
+                  padding: "0 0.06em",
                   transform: `scale(${pop})`,
                   transformOrigin: "50% 100%",
-                  color: active ? (danger ? RUST_RED : ICE_BLUE) : BONE_CREAM,
+                  color: danger ? BONE_CREAM : active ? ICE_BLUE : BONE_CREAM,
                 }}
               >
-                {displayWord(word.text)}
+                {danger ? (
+                  <span
+                    style={{
+                      position: "absolute",
+                      inset: "0.08em 0 0.02em",
+                      zIndex: 0,
+                      backgroundColor: RUST_RED,
+                      transform: `scaleX(${swipe}) skewX(-3deg)`,
+                      transformOrigin: "0% 50%",
+                    }}
+                  />
+                ) : null}
+                <span style={{ position: "relative", zIndex: 1 }}>
+                  {displayWord(word.text)}
+                </span>
               </span>
             );
           })}
