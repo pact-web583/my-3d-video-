@@ -1,0 +1,45 @@
+{
+  "fps": 30,
+  "frames": [
+    {
+      "frame": 15,
+      "must": ["Sunlit green pickup", "GTA 6 PC PORT", "2,441", "REPOS WIPED", "Voiceover captions"],
+      "mustNot": ["Couch", "PC PORT / ALREADY BACK closing badge", "DMCA evidence", "Fork title"]
+    },
+    {
+      "frame": 120,
+      "must": ["Sunlit pickup B-roll", "PC PORT", "Ice-blue progress line", "Voiceover captions"],
+      "mustNot": ["ALREADY BACK before frame 141", "Couch", "Beat 2–5 evidence or titles"]
+    },
+    {
+      "frame": 169,
+      "must": ["DMCA evidence world entering", "Beat 2 marina B-roll", "Voiceover captions"],
+      "mustNot": ["GTA 6 PC PORT", "2,441 counter", "REPOS WIPED", "PC PORT", "ALREADY BACK"]
+    },
+    {
+      "frame": 420,
+      "must": ["Single VODKA CONTINUED title", "UNOFFICIAL FORK sub-pill", "Yellow pickup B-roll", "Voiceover captions"],
+      "mustNot": ["VODKA / NEW FORK CONTINUED / YOUR FEED diagram", "Overlapping boxes", "Any Beat 1 text or badge"]
+    },
+    {
+      "frame": 540,
+      "must": ["Single Skuza quote evidence document", "DISCONTINUED evidence", "Yellow pickup B-roll", "Voiceover captions"],
+      "mustNot": ["Beat 3 title after frame 480", "Fork diagram", "NO DEVELOPER CONNECTION before frame 543", "Any Beat 1 text or badge"]
+    },
+    {
+      "frame": 720,
+      "must": ["RTX 5060", "26 FPS RAW", "Real/generated frame-cadence filmstrip", "Controller B-roll", "Voiceover captions"],
+      "mustNot": ["Tachometer", "Security proof", "Closing title", "Any Beat 1 text or badge"]
+    },
+    {
+      "frame": 860,
+      "must": ["FAKE MIRRORS", "One security evidence card", "Lucia pistol magazine / close-up B-roll", "Voiceover captions"],
+      "mustNot": ["Bed cuddling", "Closing title", "Floating closing screenshots", "Any Beat 1 text or badge"]
+    },
+    {
+      "frame": 955,
+      "must": ["FAKE FORKS. REAL MALWARE.", "DON'T BURN YOUR PC", "Lucia pistol / close-up B-roll", "Voiceover captions"],
+      "mustNot": ["FAKE MIRRORS", "Security proof card", "Floating screenshots across Lucia", "Bed cuddling", "Any Beat 1 text or badge"]
+    }
+  ]
+}

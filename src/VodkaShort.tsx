@@ -2,7 +2,6 @@ import { Audio, Video } from "@remotion/media";
 import {
   AbsoluteFill,
   Easing,
-  Img,
   Sequence,
   interpolate,
   spring,
@@ -109,7 +108,7 @@ const BrollTrack = () => {
     rack(frame, proof1Start, EVENTS.yet, 3),
     rack(frame, ranges.middle1.from, ranges.middle1.to),
     rack(frame, EVENTS.heres, ranges.middle2.to),
-    rack(frame, securityStart, EVENTS.dont + 8),
+    rack(frame, securityStart, EVENTS.dont - 6),
   );
   const tachBlur = rack(frame, ranges.middle3.from, ranges.middle3.to, 3);
   const closing = interpolate(
@@ -355,27 +354,15 @@ const Hook = () => {
   );
 };
 
-const ForkIntro = () => {
+const Beat3Title = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  if (frame < ranges.middle2.from || frame >= EVENTS.heres) return null;
   const entry = spring({
-    frame: frame - ranges.middle2.from,
+    frame,
     fps,
     config: { damping: 17, stiffness: 180 },
   });
-  const branchAt = frameAt(word("fork").startMs);
-  const nodeAt = frameAt(word("Continued").startMs);
-  const spreadAt = frameAt(word("all").startMs);
-  const branch = interpolate(frame, [branchAt, branchAt + 12], [0, 1], {
-    ...clamp,
-    easing: ease,
-  });
-  const node = interpolate(frame, [nodeAt, nodeAt + 8], [0, 1], {
-    ...clamp,
-    easing: ease,
-  });
-  const spread = interpolate(frame, [spreadAt, spreadAt + 12], [0, 1], {
+  const exit = interpolate(frame, [127, 134], [0, 1], {
     ...clamp,
     easing: ease,
   });
@@ -384,18 +371,16 @@ const ForkIntro = () => {
     <div
       style={{
         position: "absolute",
-        inset: 0,
-        transform: `translateX(${(1 - entry) * 150}px)`,
-        opacity: entry,
+        top: 140,
+        left: 40,
+        right: 40,
+        textAlign: "center",
+        opacity: entry * (1 - exit),
+        transform: `translateY(${(1 - entry) * 34 - exit * 24}px)`,
       }}
     >
       <div
         style={{
-          position: "absolute",
-          top: 140,
-          left: 40,
-          right: 40,
-          textAlign: "center",
           fontFamily: HEADLINE_FONT,
           fontSize: 82,
           textShadow: "0 6px 20px rgba(26, 38, 48, 0.95)",
@@ -404,93 +389,21 @@ const ForkIntro = () => {
         <span style={{ color: ICE_BLUE }}>VODKA </span>
         <span style={{ color: BONE_CREAM }}>CONTINUED</span>
       </div>
-      <svg
-        viewBox="0 0 900 650"
-        width="900"
-        height="650"
-        style={{ position: "absolute", top: 350, left: 90 }}
+      <div
+        style={{
+          display: "inline-block",
+          marginTop: 22,
+          padding: "10px 18px",
+          backgroundColor: STEEL_DEEP,
+          color: BONE_CREAM,
+          fontFamily: BODY_FONT,
+          fontWeight: 800,
+          fontSize: 28,
+          letterSpacing: "0.08em",
+        }}
       >
-        <path
-          d="M 290 310 C 400 310 420 190 540 190 M 290 310 C 420 310 440 400 550 400"
-          pathLength={1}
-          fill="none"
-          stroke={ICE_BLUE}
-          strokeWidth="11"
-          strokeDasharray={1}
-          strokeDashoffset={1 - branch}
-        />
-        <path
-          d="M 710 230 C 770 250 790 290 820 320 M 710 420 C 770 440 780 500 820 540"
-          pathLength={1}
-          fill="none"
-          stroke={BONE_CREAM}
-          strokeWidth="8"
-          strokeDasharray={1}
-          strokeDashoffset={1 - spread}
-        />
-        <rect x="50" y="255" width="250" height="110" fill={BONE_CREAM} />
-        <text
-          x="175"
-          y="326"
-          textAnchor="middle"
-          fill={SLATE_DARK}
-          fontFamily={HEADLINE_FONT}
-          fontSize="58"
-        >
-          VODKA
-        </text>
-        <g opacity={node} transform={`translate(${(1 - node) * 50} 0)`}>
-          <rect x="535" y="120" width="330" height="140" fill={STEEL_DEEP} />
-          <text
-            x="700"
-            y="180"
-            textAnchor="middle"
-            fill={BONE_CREAM}
-            fontFamily={BODY_FONT}
-            fontWeight={800}
-            fontSize="28"
-          >
-            NEW FORK
-          </text>
-          <text
-            x="700"
-            y="230"
-            textAnchor="middle"
-            fill={BONE_CREAM}
-            fontFamily={HEADLINE_FONT}
-            fontSize="42"
-          >
-            CONTINUED
-          </text>
-        </g>
-        <rect x="550" y="350" width="260" height="100" fill={STEEL_DEEP} />
-        <text
-          x="680"
-          y="415"
-          textAnchor="middle"
-          fill={BONE_CREAM}
-          fontFamily={HEADLINE_FONT}
-          fontSize="42"
-        >
-          YOUR FEED
-        </text>
-        <rect
-          x="804"
-          y="304"
-          width="32"
-          height="32"
-          fill={ICE_BLUE}
-          opacity={spread}
-        />
-        <rect
-          x="804"
-          y="524"
-          width="32"
-          height="32"
-          fill={ICE_BLUE}
-          opacity={spread}
-        />
-      </svg>
+        UNOFFICIAL FORK
+      </div>
     </div>
   );
 };
@@ -574,15 +487,14 @@ const QuoteScene = () => {
 const SecurityScene = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const start = frameAt(word("fake").startMs);
-  const end = EVENTS.dont + 8;
-  if (frame < ranges.payoff.from || frame >= end) return null;
+  const start = frameAt(word("fake").startMs) - ranges.payoff.from;
+  const end = EVENTS.dont - 6 - ranges.payoff.from;
   const entry = spring({
     frame: Math.max(0, frame - start),
     fps,
     config: { damping: 16, stiffness: 200 },
   });
-  const exit = interpolate(frame, [end - 8, end], [0, 1], {
+  const exit = interpolate(frame, [end - 9, end - 1], [0, 1], {
     ...clamp,
     easing: ease,
   });
@@ -599,6 +511,7 @@ const SecurityScene = () => {
           fontSize: 76,
           color: BONE_CREAM,
           textShadow: "0 6px 20px rgba(26, 38, 48, 0.95)",
+          opacity: 1 - exit,
         }}
       >
         FAKE <span style={{ color: ICE_BLUE }}>MIRRORS</span>
@@ -616,7 +529,7 @@ const SecurityScene = () => {
           <EvidenceDocument
             kind="security"
             width={940}
-            highlightAt={EVENTS.passwords}
+            highlightAt={EVENTS.passwords - ranges.payoff.from}
           />
         </div>
       ) : null}
@@ -624,46 +537,16 @@ const SecurityScene = () => {
   );
 };
 
-const closingEvidence = [
-  { src: "proof_1.png", top: 170, left: -70, rotate: -7, width: 450 },
-  { src: "proof_2.png", top: 140, left: 710, rotate: 6, width: 450 },
-  { src: "proof_3.png", top: 1190, left: -90, rotate: 5, width: 460 },
-  { src: "proof_4.png", top: 1160, left: 720, rotate: -6, width: 440 },
-];
-
 const ClosingWarning = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  if (frame < EVENTS.dont) return null;
   const entry = spring({
-    frame: frame - EVENTS.dont,
+    frame,
     fps,
     config: { damping: 16, stiffness: 170 },
   });
   return (
     <AbsoluteFill style={{ backgroundColor: "rgba(26, 38, 48, 0.34)" }}>
-      {closingEvidence.map((item, index) => {
-        const evidenceEntry = spring({
-          frame: Math.max(0, frame - EVENTS.dont - index * 2),
-          fps,
-          config: { damping: 18, stiffness: 150 },
-        });
-        return (
-          <Img
-            key={item.src}
-            src={staticFile(item.src)}
-            style={{
-              position: "absolute",
-              top: item.top,
-              left: item.left,
-              width: item.width,
-              opacity: evidenceEntry * 0.38,
-              transform: `perspective(900px) rotate(${item.rotate}deg) scale(${1.25 - evidenceEntry * 0.25})`,
-              filter: "brightness(0.76)",
-            }}
-          />
-        );
-      })}
       <div
         style={{
           position: "absolute",
@@ -711,13 +594,29 @@ export const VodkaShort = () => {
   return (
     <AbsoluteFill style={{ backgroundColor: SLATE_DARK }}>
       <BrollTrack />
-      <Hook />
+      <Sequence from={0} durationInFrames={167} layout="none">
+        <Hook />
+      </Sequence>
       <EvidenceWorld from={ranges.middle1.from} to={ranges.middle1.to} />
-      <ForkIntro />
+      <Sequence from={345} durationInFrames={135} layout="none">
+        <Beat3Title />
+      </Sequence>
       <QuoteScene />
       <FrameGeneration />
-      <SecurityScene />
-      <ClosingWarning />
+      <Sequence
+        from={ranges.payoff.from}
+        durationInFrames={EVENTS.dont - 6 - ranges.payoff.from}
+        layout="none"
+      >
+        <SecurityScene />
+      </Sequence>
+      <Sequence
+        from={EVENTS.dont}
+        durationInFrames={VODKA_DURATION_IN_FRAMES - EVENTS.dont}
+        layout="none"
+      >
+        <ClosingWarning />
+      </Sequence>
       <Captions />
       <Audio src={staticFile("voiceover.mp3")} volume={1} />
     </AbsoluteFill>
