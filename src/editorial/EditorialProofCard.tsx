@@ -1,29 +1,48 @@
-import { Easing, interpolate, useCurrentFrame } from "remotion";
+import {
+  Easing,
+  Img,
+  interpolate,
+  spring,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
+import { EVENTS } from "../data/timeline";
 import { BODY_FONT, HEADLINE_FONT } from "./fonts";
 import {
   BONE_CREAM,
   BONE_TAN,
+  CRIMSON_DEEP,
+  ICE_BLUE,
   RUST_RED,
   SLATE_DARK,
   STEEL_DEEP,
 } from "./palette";
 
-export type Receipt = {
-  badge: string;
-  title: string;
-  body?: string;
-  highlight: string;
-  highlightAt: number;
-};
+type EvidenceKind = "hook" | "dmca" | "quote" | "security";
 
-type EditorialProofCardProps = {
-  from: number;
-  to: number;
-  top: number;
-  receipt: Receipt;
-  alternate?: Receipt;
-  alternateAt?: number;
-};
+const evidence = {
+  hook: {
+    image: "proof_1.png",
+    badge: "GITHUB DMCA REPORT • DEC 22",
+    highlight: "2,441 GITHUB REPOS",
+  },
+  dmca: {
+    image: "proof_2.png",
+    badge: "PUBLIC DMCA REPOSITORY • DEC 22",
+    highlight: "2,441 REPOSITORIES",
+  },
+  quote: {
+    image: "proof_3.png",
+    badge: "@SKUZA ON X • DEC 24",
+    highlight: "DISCONTINUED",
+  },
+  security: {
+    image: "proof_4.png",
+    badge: "SECURITY REPORT • FAKE MIRRORS",
+    highlight: "STEALS PASSWORDS",
+  },
+} as const;
 
 const ease = Easing.bezier(0.16, 1, 0.3, 1);
 const clamp = {
@@ -31,176 +50,289 @@ const clamp = {
   extrapolateRight: "clamp" as const,
 };
 
-const ReceiptView = ({
-  receipt,
-  frame,
+const Highlight = ({
+  children,
+  at,
+  fontSize = 62,
 }: {
-  receipt: Receipt;
-  frame: number;
+  children: string;
+  at: number;
+  fontSize?: number;
 }) => {
-  const highlight = interpolate(
-    frame,
-    [receipt.highlightAt, receipt.highlightAt + 10],
-    [0, 1],
-    { ...clamp, easing: ease },
-  );
-
+  const frame = useCurrentFrame();
+  const sweep = interpolate(frame, [at, at + 10], [0, 1], {
+    ...clamp,
+    easing: ease,
+  });
   return (
-    <div>
+    <div
+      style={{
+        position: "relative",
+        display: "inline-flex",
+        padding: "5px 14px 9px",
+        color: BONE_CREAM,
+        backgroundColor: RUST_RED,
+        fontFamily: HEADLINE_FONT,
+        fontSize,
+        lineHeight: 1.02,
+        clipPath: `inset(0 ${100 - sweep * 100}% 0 0)`,
+      }}
+    >
+      {children}
+    </div>
+  );
+};
+
+export const EvidenceDocument = ({
+  kind,
+  width = 900,
+  highlightAt,
+}: {
+  kind: EvidenceKind;
+  width?: number;
+  highlightAt: number;
+}) => {
+  const item = evidence[kind];
+  return (
+    <div
+      style={{
+        width,
+        padding: kind === "hook" ? 22 : 30,
+        boxSizing: "border-box",
+        backgroundColor: BONE_CREAM,
+        backgroundImage:
+          "radial-gradient(rgba(26, 38, 48, 0.065) 0.65px, transparent 0.65px)",
+        backgroundSize: "9px 9px",
+        border: `2px solid ${BONE_TAN}`,
+        boxShadow: "14px 20px 34px rgba(26, 38, 48, 0.36)",
+        color: SLATE_DARK,
+      }}
+    >
       <div
         style={{
-          color: STEEL_DEEP,
           fontFamily: BODY_FONT,
           fontWeight: 800,
-          fontSize: 23,
-          letterSpacing: "0.09em",
-          marginBottom: 24,
+          fontSize: 30,
+          letterSpacing: "0.055em",
+          color: STEEL_DEEP,
+          marginBottom: 20,
         }}
       >
-        {receipt.badge}
+        {item.badge}
       </div>
-      <div
+      <Img
+        src={staticFile(item.image)}
         style={{
-          color: SLATE_DARK,
-          fontFamily: HEADLINE_FONT,
-          fontSize: 51,
-          lineHeight: 1.04,
-          letterSpacing: "-0.015em",
+          display: "block",
+          width: "100%",
+          height: "auto",
+          border: `1px solid ${BONE_TAN}`,
         }}
-      >
-        {receipt.title}
-      </div>
-      {receipt.body ? (
+      />
+      {kind === "hook" ? null : (
+        <div style={{ marginTop: 24 }}>
+          <Highlight at={highlightAt} fontSize={kind === "dmca" ? 64 : 58}>
+            {item.highlight}
+          </Highlight>
+        </div>
+      )}
+      {kind === "quote" ? (
         <div
           style={{
-            color: SLATE_DARK,
+            marginTop: 24,
             fontFamily: BODY_FONT,
             fontWeight: 700,
-            fontSize: 27,
-            lineHeight: 1.38,
-            marginTop: 20,
+            fontSize: 39,
+            lineHeight: 1.25,
+            color: SLATE_DARK,
           }}
         >
-          {receipt.body}
+          “I will no longer be developing, maintaining or distributing the
+          project.”
         </div>
       ) : null}
+      {kind === "security" ? (
+        <div
+          style={{
+            marginTop: 22,
+            fontFamily: BODY_FONT,
+            fontWeight: 800,
+            fontSize: 34,
+            lineHeight: 1.25,
+            color: SLATE_DARK,
+          }}
+        >
+          Its makers warn that an unverified fork is stealing credentials.
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+const VersionDocument = ({ highlightAt }: { highlightAt: number }) => {
+  const frame = useCurrentFrame();
+  const active = interpolate(frame, [EVENTS.skuza, EVENTS.skuza + 8], [0, 1], {
+    ...clamp,
+    easing: ease,
+  });
+  return (
+    <div
+      style={{
+        width: 760,
+        minHeight: 500,
+        padding: 44,
+        boxSizing: "border-box",
+        backgroundColor: BONE_CREAM,
+        border: `2px solid ${BONE_TAN}`,
+        boxShadow: "14px 20px 34px rgba(26, 38, 48, 0.36)",
+        opacity: 0.42 + active * 0.58,
+        transform: `scale(${0.92 + active * 0.08})`,
+      }}
+    >
       <div
         style={{
-          position: "relative",
-          display: "inline-flex",
-          marginTop: 26,
-          padding: "5px 12px 8px",
+          fontFamily: BODY_FONT,
+          fontWeight: 800,
+          fontSize: 30,
+          letterSpacing: "0.06em",
+          color: STEEL_DEEP,
+        }}
+      >
+        SKUZA • PROJECT STATE
+      </div>
+      <div
+        style={{
+          marginTop: 60,
           fontFamily: HEADLINE_FONT,
-          fontSize: 52,
-          lineHeight: 1.06,
-          letterSpacing: "-0.01em",
-          color: BONE_CREAM,
+          fontSize: 94,
+          lineHeight: 1,
+          color: SLATE_DARK,
+        }}
+      >
+        VERSION 0.9.2
+      </div>
+      <div style={{ marginTop: 46 }}>
+        <Highlight at={highlightAt} fontSize={70}>
+          FINAL BUILD
+        </Highlight>
+      </div>
+      <div
+        style={{
+          marginTop: 40,
+          height: 8,
+          backgroundColor: BONE_TAN,
+          position: "relative",
         }}
       >
         <div
           style={{
             position: "absolute",
             inset: 0,
-            zIndex: 0,
-            backgroundColor: RUST_RED,
-            transform: `scaleX(${highlight}) skewX(-4deg)`,
+            backgroundColor: CRIMSON_DEEP,
+            transform: `scaleX(${active})`,
             transformOrigin: "0% 50%",
           }}
         />
-        <span style={{ position: "relative", zIndex: 1 }}>
-          {receipt.highlight}
-        </span>
       </div>
     </div>
   );
 };
 
-export const EditorialProofCard = ({
-  from,
-  to,
-  top,
-  receipt,
-  alternate,
-  alternateAt,
-}: EditorialProofCardProps) => {
+export const EvidenceWorld = ({ from, to }: { from: number; to: number }) => {
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
   if (frame < from || frame >= to) return null;
-
-  const local = frame - from;
-  const duration = to - from;
-  const entry = interpolate(local, [0, 10], [0, 1], {
+  const entry = spring({
+    frame: frame - from,
+    fps,
+    config: { damping: 17, stiffness: 180 },
+  });
+  const travel = interpolate(
+    frame,
+    [EVENTS.skuza, EVENTS.skuza + 18],
+    [0, 1],
+    { ...clamp, easing: Easing.bezier(0.22, 1, 0.36, 1) },
+  );
+  const exit = interpolate(frame, [to - 8, to], [0, 1], {
     ...clamp,
     easing: ease,
   });
-  const readingScale = interpolate(
-    local,
-    [0, Math.max(1, duration - 8)],
-    [0.96, 1.09],
+  const cameraX = interpolate(travel, [0, 1], [90, -1050]);
+  const zoom = interpolate(travel, [0, 1], [0.98, 1.03]);
+  const connector = interpolate(
+    frame,
+    [EVENTS.skuza, EVENTS.killed],
+    [0, 1],
     { ...clamp, easing: ease },
   );
-  const exitScale = interpolate(local, [duration - 8, duration], [1, 0.94], {
-    ...clamp,
-    easing: ease,
-  });
-  const opacity = interpolate(
-    local,
-    [0, 5, duration - 8, duration],
-    [0, 1, 1, 0],
-    { ...clamp, easing: ease },
-  );
-  const rotateX = interpolate(entry, [0, 1], [5, 1.5], clamp);
-  const rotateY = interpolate(entry, [0, 1], [-4, 0], clamp);
-  const alternateProgress =
-    alternate && alternateAt !== undefined
-      ? interpolate(frame, [alternateAt, alternateAt + 8], [0, 1], {
-          ...clamp,
-          easing: ease,
-        })
-      : 0;
 
   return (
     <div
       style={{
         position: "absolute",
-        top,
-        left: 70,
-        width: 940,
-        minHeight: 330,
-        padding: "38px 42px 42px",
-        boxSizing: "border-box",
-        backgroundColor: BONE_CREAM,
-        backgroundImage:
-          "radial-gradient(rgba(26, 38, 48, 0.075) 0.7px, transparent 0.7px)",
-        backgroundSize: "9px 9px",
-        border: `2px solid ${BONE_TAN}`,
-        boxShadow:
-          "20px 24px 0 rgba(26, 38, 48, 0.38), 0 16px 34px rgba(26, 38, 48, 0.32)",
-        opacity,
-        transform: `perspective(1200px) translateY(${(1 - entry) * 30}px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(${readingScale * exitScale})`,
-        transformOrigin: "50% 50%",
+        top: 390,
+        left: 0,
+        width: 1080,
+        height: 980,
+        perspective: 1200,
+        opacity: (0.2 + entry * 0.8) * (1 - exit),
+        transform: `translateX(${-exit * 150}px)`,
       }}
     >
-      <div style={{ display: "grid" }}>
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: 2100,
+          height: 900,
+          transform: `translateX(${cameraX}px) scale(${zoom})`,
+          transformOrigin: "450px 400px",
+        }}
+      >
+        <svg
+          width="2100"
+          height="900"
+          viewBox="0 0 2100 900"
+          style={{ position: "absolute", inset: 0 }}
+        >
+          <path
+            d="M 920 450 C 1010 450 1050 450 1160 450"
+            pathLength={1}
+            fill="none"
+            stroke={ICE_BLUE}
+            strokeWidth="10"
+            strokeDasharray={1}
+            strokeDashoffset={1 - connector}
+          />
+          <path
+            d="M 1138 426 L 1170 450 L 1138 474"
+            fill="none"
+            stroke={ICE_BLUE}
+            strokeWidth="10"
+            opacity={connector}
+          />
+        </svg>
         <div
           style={{
-            gridArea: "1 / 1",
-            opacity: 1 - alternateProgress,
-            transform: `translateY(${-16 * alternateProgress}px)`,
+            position: "absolute",
+            left: 0,
+            top: 70,
+            transform: `perspective(1200px) rotateY(${-4 + entry * 4}deg) rotateX(${4 - entry * 2.5}deg) translateY(${(1 - entry) * 60}px)`,
           }}
         >
-          <ReceiptView receipt={receipt} frame={frame} />
+          <EvidenceDocument kind="dmca" highlightAt={EVENTS.dmca} />
         </div>
-        {alternate ? (
-          <div
-            style={{
-              gridArea: "1 / 1",
-              opacity: alternateProgress,
-              transform: `translateY(${16 * (1 - alternateProgress)}px)`,
-            }}
-          >
-            <ReceiptView receipt={alternate} frame={frame} />
-          </div>
-        ) : null}
+        <div
+          style={{
+            position: "absolute",
+            left: 1180,
+            top: 180,
+            transform: `perspective(1200px) rotateY(${4 - travel * 4}deg) translateY(${(1 - travel) * 30}px)`,
+          }}
+        >
+          <VersionDocument highlightAt={EVENTS.killed} />
+        </div>
       </div>
     </div>
   );

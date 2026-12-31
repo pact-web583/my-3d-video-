@@ -1,17 +1,22 @@
-import {
-  Easing,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from "remotion";
+import { Easing, interpolate, useCurrentFrame } from "remotion";
 import { FPS, WORDS, frameAt } from "../data/timeline";
 import { HEADLINE_FONT } from "./fonts";
 import { BONE_CREAM, ICE_BLUE, RUST_RED } from "./palette";
 
-const pages = Array.from({ length: Math.ceil(WORDS.length / 3) }, (_, index) =>
-  WORDS.slice(index * 3, index * 3 + 3),
-);
+const pageEnds = [
+  2, 5, 7, 10, 13, 16, 19, 22, 25, 28, 30, 33, 35, 37, 40, 42, 45, 48, 51,
+  54, 57, 59, 62, 65, 67, 70, 73, 76, 77, 79, 81, 84, 85,
+];
+const pages: (typeof WORDS)[] = [];
+let pageStart = 0;
+for (const end of pageEnds) {
+  pages.push(WORDS.slice(pageStart, end + 1));
+  pageStart = end + 1;
+}
+if (pageStart !== WORDS.length) {
+  throw new Error("Caption pagination must include every spoken word.");
+}
+
 const dangerWords = new Set([
   "WIPED",
   "2400",
@@ -29,7 +34,6 @@ const clamp = {
   extrapolateLeft: "clamp" as const,
   extrapolateRight: "clamp" as const,
 };
-
 const normalize = (text: string) =>
   text.toUpperCase().replace(/[.,!?]+$/g, "");
 
@@ -43,7 +47,6 @@ const displayWord = (text: string) => {
 
 export const Captions = () => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
   const timeMs = (frame * 1000) / FPS;
   const pageIndex = pages.findIndex((page, index) => {
     const nextStart = pages[index + 1]?.[0].startMs ?? Infinity;
@@ -83,31 +86,25 @@ export const Captions = () => {
             textAlign: "center",
             textShadow: "0 4px 16px rgba(26, 38, 48, 0.95)",
             color: BONE_CREAM,
-            opacity: spring({
-              frame: frame - frameAt(pages[pageIndex][0].startMs),
-              fps,
-              config: { damping: 18, stiffness: 180 },
-            }),
           }}
         >
           {pages[pageIndex].map((word, index) => {
             const start = frameAt(word.startMs);
             const active = timeMs >= word.startMs && timeMs <= word.endMs;
             const danger = dangerWords.has(normalize(word.text));
-            const popping = frame >= start && frame <= start + 4;
-            const pop = popping
-              ? interpolate(frame, [start, start + 2, start + 4], [0.92, 1.08, 1], {
-                  ...clamp,
-                  easing: ease,
-                })
-              : 1;
+            const pop =
+              frame >= start && frame <= start + 4
+                ? interpolate(frame, [start, start + 2, start + 4], [1, 1.05, 1], {
+                    ...clamp,
+                    easing: ease,
+                  })
+                : 1;
             const swipe = danger
               ? interpolate(frame, [start, start + 4], [0, 1], {
                   ...clamp,
                   easing: ease,
                 })
               : 0;
-
             return (
               <span
                 key={`${pageIndex}-${index}`}
