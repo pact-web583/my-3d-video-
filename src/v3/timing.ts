@@ -8,8 +8,8 @@ export type CaptionWord = {
 
 export const CAPTION_WORDS = captionsJson as CaptionWord[];
 export const FPS = 30;
-export const AUDIO_SEC = 32.992653;
-export const VODKA_V3_DURATION_IN_FRAMES = Math.ceil(AUDIO_SEC * FPS) + 15;
+export const TOTAL_FRAMES = 998;
+export const VODKA_V3_DURATION_IN_FRAMES = TOTAL_FRAMES;
 
 const normalize = (text: string) => text.toUpperCase().replace(/[.,!?]$/g, '');
 

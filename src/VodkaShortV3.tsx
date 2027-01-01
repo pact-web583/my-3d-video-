@@ -4,7 +4,6 @@ import {
   AbsoluteFill,
   Easing,
   interpolate,
-  Loop,
   OffthreadVideo,
   Sequence,
   staticFile,
@@ -28,7 +27,7 @@ import {
   T_FAKE_MIRRORS,
   T_FPS,
   T_SKUZA,
-  VODKA_V3_DURATION_IN_FRAMES,
+  TOTAL_FRAMES,
 } from './v3/timing';
 
 export {VODKA_V3_DURATION_IN_FRAMES} from './v3/timing';
@@ -36,15 +35,6 @@ export {VODKA_V3_DURATION_IN_FRAMES} from './v3/timing';
 const CLAMP = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 type SceneKind = 'hook' | 'dmca' | 'fork' | 'skuza' | 'hardware' | 'security';
-
-// Exact ffprobe durations measured from the staged source clips.
-const SOURCE_SECONDS: Record<string, number> = {
-  'broll_hook_1.mp4': 5.6,
-  'broll_mid_1.mp4': 6,
-  'broll_mid_2.mp4': 9.566667,
-  'broll_mid_3.mp4': 7.066667,
-  'broll_end_1.mp4': 5,
-};
 
 const BeatExit: React.FC<{durationInFrames: number; children: React.ReactNode}> = ({
   durationInFrames,
@@ -64,54 +54,52 @@ const CameraRig: React.FC<{
   durationInFrames: number;
 }> = ({src, kind, durationInFrames}) => {
   const frame = useCurrentFrame();
-  const loopDuration = Math.max(1, Math.round(SOURCE_SECONDS[src] * 30));
   const progress = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [0, 1], {
-    easing: EASE,
-    ...CLAMP,
-  });
-  const closerFrame = T_CLOSER - T_FAKE_MIRRORS;
-  const securityBrightness = interpolate(frame, [closerFrame, closerFrame + 12], [0.3, 0.18], {
     easing: EASE,
     ...CLAMP,
   });
   const scale =
     kind === 'hook'
-      ? interpolate(progress, [0, 1], [1.1, 1.24])
+      ? interpolate(frame, [0, 167], [1.12, 1.28], CLAMP)
       : kind === 'fork'
-        ? interpolate(progress, [0, 1], [1.22, 1.3])
+        ? interpolate(T_CONTINUED + frame, [346, 498], [1.22, 1.32], CLAMP)
         : kind === 'hardware'
           ? interpolate(progress, [0, 1], [1.08, 1.14])
           : kind === 'security'
-            ? interpolate(progress, [0, 1], [1.06, 1.18])
+            ? interpolate(T_FAKE_MIRRORS + frame, [811, 997], [1.08, 1.2], CLAMP)
             : 1.22;
   const filter =
     kind === 'dmca' || kind === 'skuza'
       ? 'blur(9px) brightness(0.30)'
       : kind === 'fork'
-        ? 'brightness(0.38) contrast(1.08)'
+        ? 'brightness(0.28) contrast(1.12) blur(3px)'
         : kind === 'hardware'
           ? 'blur(4px) brightness(0.38) contrast(1.08)'
           : kind === 'security'
-            ? `blur(7px) brightness(${securityBrightness})`
-            : 'brightness(0.42) contrast(1.14)';
+            ? `blur(7px) brightness(${T_FAKE_MIRRORS + frame >= 910 ? 0.2 : 0.26})`
+            : kind === 'hook'
+              ? 'brightness(0.24) contrast(1.16) blur(4px)'
+              : 'brightness(0.42) contrast(1.14)';
+  const playbackRate = kind === 'hook' || kind === 'fork' ? 1.35 : kind === 'security' ? 1.25 : 1;
 
   return (
-    <AbsoluteFill style={{overflow: 'hidden', backgroundColor: '#0D1117'}}>
-      <Loop durationInFrames={loopDuration} layout="none">
-        <OffthreadVideo
-          src={staticFile(src)}
-          muted
-          style={{
-            width: 1080,
-            height: 1920,
-            objectFit: 'cover',
-            objectPosition: '50% 50%',
-            transform: `translateX(${kind === 'fork' ? 40 : 0}px) scale(${scale})`,
-            transformOrigin: '50% 50%',
-            filter,
-          }}
-        />
-      </Loop>
+    <AbsoluteFill style={{overflow: 'hidden', opacity: 1, backgroundColor: '#0D1117'}}>
+      <OffthreadVideo
+        src={staticFile(src)}
+        muted
+        {...{loop: true}}
+        playbackRate={playbackRate}
+        style={{
+          width: 1080,
+          height: 1920,
+          objectFit: 'cover',
+          objectPosition: '50% 50%',
+          opacity: 1,
+          transform: `translateX(${kind === 'fork' ? 40 : 0}px) scale(${scale})`,
+          transformOrigin: '50% 50%',
+          filter,
+        }}
+      />
       {kind === 'hook' ? (
         <AbsoluteFill style={{backgroundColor: 'rgba(13,17,23,0.20)', pointerEvents: 'none'}} />
       ) : null}
@@ -133,6 +121,11 @@ const FilmGrain: React.FC = () => (
 );
 
 export const VodkaShortV3: React.FC = () => {
+  const rawScene = (from: number, to: number, children: React.ReactNode, key: string) => (
+    <Sequence key={key} from={from} durationInFrames={to - from} layout="none">
+      {children}
+    </Sequence>
+  );
   const scene = (from: number, to: number, children: React.ReactNode, key: string) => (
     <Sequence key={key} from={from} durationInFrames={to - from} layout="none">
       <BeatExit durationInFrames={to - from}>{children}</BeatExit>
@@ -143,12 +136,12 @@ export const VodkaShortV3: React.FC = () => {
     <AbsoluteFill style={{backgroundColor: '#0D1117'}}>
       <AbsoluteFill style={{zIndex: 0, backgroundColor: '#0D1117'}} />
       <AbsoluteFill style={{zIndex: 1}}>
-        {scene(0, T_DMCA, <CameraRig src="broll_hook_1.mp4" kind="hook" durationInFrames={T_DMCA} />, 'hook-video')}
-        {scene(T_DMCA, T_CONTINUED, <CameraRig src="broll_mid_1.mp4" kind="dmca" durationInFrames={T_CONTINUED - T_DMCA} />, 'dmca-video')}
-        {scene(T_CONTINUED, T_SKUZA, <CameraRig src="broll_mid_2.mp4" kind="fork" durationInFrames={T_SKUZA - T_CONTINUED} />, 'fork-video')}
-        {scene(T_SKUZA, T_FPS, <CameraRig src="broll_mid_2.mp4" kind="skuza" durationInFrames={T_FPS - T_SKUZA} />, 'skuza-video')}
-        {scene(T_FPS, T_FAKE_MIRRORS, <CameraRig src="broll_mid_3.mp4" kind="hardware" durationInFrames={T_FAKE_MIRRORS - T_FPS} />, 'hardware-video')}
-        {scene(T_FAKE_MIRRORS, VODKA_V3_DURATION_IN_FRAMES, <CameraRig src="broll_end_1.mp4" kind="security" durationInFrames={VODKA_V3_DURATION_IN_FRAMES - T_FAKE_MIRRORS} />, 'security-video')}
+        {rawScene(0, T_DMCA, <CameraRig src="broll_hook_1.mp4" kind="hook" durationInFrames={T_DMCA} />, 'hook-video')}
+        {rawScene(T_DMCA, T_CONTINUED, <CameraRig src="broll_mid_1.mp4" kind="dmca" durationInFrames={T_CONTINUED - T_DMCA} />, 'dmca-video')}
+        {rawScene(T_CONTINUED, T_SKUZA, <CameraRig src="broll_mid_2.mp4" kind="fork" durationInFrames={T_SKUZA - T_CONTINUED} />, 'fork-video')}
+        {rawScene(T_SKUZA, T_FPS, <CameraRig src="broll_mid_2.mp4" kind="skuza" durationInFrames={T_FPS - T_SKUZA} />, 'skuza-video')}
+        {rawScene(T_FPS, T_FAKE_MIRRORS, <CameraRig src="broll_mid_3.mp4" kind="hardware" durationInFrames={T_FAKE_MIRRORS - T_FPS} />, 'hardware-video')}
+        {rawScene(T_FAKE_MIRRORS, TOTAL_FRAMES, <CameraRig src="broll_end_1.mp4" kind="security" durationInFrames={TOTAL_FRAMES - T_FAKE_MIRRORS} />, 'security-video')}
       </AbsoluteFill>
 
       <AbsoluteFill
@@ -169,14 +162,14 @@ export const VodkaShortV3: React.FC = () => {
       />
 
       <AbsoluteFill style={{zIndex: 3}}>
-        {scene(0, T_BACK, <HookScene variant="counter" />, 'hook-counter')}
-        {scene(T_BACK, T_DMCA, <HookScene variant="back" />, 'hook-back')}
-        {scene(T_DMCA, T_CONTINUED, <DmcaScene />, 'dmca-scene')}
-        {scene(T_CONTINUED, T_SKUZA, <ForkScene />, 'fork-scene')}
-        {scene(T_SKUZA, T_FPS, <SkuzaScene />, 'skuza-scene')}
+        {rawScene(0, T_BACK, <HookScene variant="counter" />, 'hook-counter')}
+        {rawScene(T_BACK, T_DMCA, <HookScene variant="back" />, 'hook-back')}
+        {rawScene(T_DMCA, T_CONTINUED, <DmcaScene />, 'dmca-scene')}
+        {rawScene(T_CONTINUED, T_SKUZA, <ForkScene />, 'fork-scene')}
+        {rawScene(T_SKUZA, T_FPS, <SkuzaScene />, 'skuza-scene')}
         {scene(T_FPS, T_FAKE_MIRRORS, <HardwareScene />, 'hardware-scene')}
-        {scene(T_FAKE_MIRRORS, T_CLOSER, <SecurityIntroScene />, 'security-intro')}
-        {scene(T_CLOSER, VODKA_V3_DURATION_IN_FRAMES, <ClosingScene />, 'closing-scene')}
+        {rawScene(T_FAKE_MIRRORS, T_CLOSER, <SecurityIntroScene />, 'security-intro')}
+        {rawScene(T_CLOSER, TOTAL_FRAMES, <ClosingScene />, 'closing-scene')}
       </AbsoluteFill>
 
       <AbsoluteFill style={{zIndex: 4, pointerEvents: 'none'}}>
