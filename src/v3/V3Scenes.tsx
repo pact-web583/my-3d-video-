@@ -1,691 +1,458 @@
 import type React from 'react';
+import {Easing, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
+import {CadenceStage} from '../editorial/ThreeAccents';
+import {ANTON, MONO, MONTSERRAT} from './fonts';
 import {
-  AbsoluteFill,
-  Easing,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-} from 'remotion';
-import {ANTON, JAKARTA, MONO} from './fonts';
+  T_ARCHIVED,
+  T_DMCA,
+  T_FPS,
+  T_FPS_NUM,
+  T_NOT_BY_SKUZA,
+  T_SKUZA,
+} from './timing';
 
-const BASE = '#07070B';
-const PURPLE = '#8B5CF6';
-const AMBER = '#F59E0B';
-const CRIMSON = '#EF4444';
-const CYAN = '#06B6D4';
+const SURFACE = '#111827';
 const TEXT = '#F8FAFC';
-const CLAMP = {
-  extrapolateLeft: 'clamp',
-  extrapolateRight: 'clamp',
-} as const;
+const STEEL = '#94A3B8';
+const VIOLET = '#8B5CF6';
+const CYAN = '#38BDF8';
+const AMBER = '#F59E0B';
+const CLAMP = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
+const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 
 const stageStyle: React.CSSProperties = {
-  perspective: 1200,
-  transformStyle: 'preserve-3d',
+  position: 'absolute',
+  inset: 0,
   pointerEvents: 'none',
 };
 
-const glassStyle: React.CSSProperties = {
-  backgroundColor: 'rgba(7,7,11,0.78)',
-  backdropFilter: 'blur(14px)',
-  border: '1px solid rgba(139,92,246,0.58)',
-  boxShadow:
-    'inset 0 1px 0 rgba(248,250,252,0.20), inset 0 0 0 1px rgba(6,182,212,0.08), 0 30px 80px rgba(7,7,11,0.72), 0 8px 24px rgba(7,7,11,0.58), 0 0 44px rgba(139,92,246,0.16)',
-  transformStyle: 'preserve-3d',
+const safeStyle: React.CSSProperties = {
+  position: 'absolute',
+  left: 64,
+  width: 824,
 };
 
-const labelStyle: React.CSSProperties = {
+const monoStyle: React.CSSProperties = {
   fontFamily: MONO,
   fontWeight: 700,
   fontSize: 22,
-  letterSpacing: '0.12em',
+  letterSpacing: '0.08em',
   textTransform: 'uppercase',
 };
 
-export const HookScene: React.FC = () => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const enter = spring({
-    frame,
-    fps,
-    config: {damping: 16, stiffness: 180},
-  });
-  const counterProgress = interpolate(frame, [0, 55], [0, 1], {
-    easing: Easing.out(Easing.exp),
+const reveal = (frame: number, start = 0, duration = 10) =>
+  interpolate(frame, [start, start + duration], [0, 1], {
+    easing: EASE,
     ...CLAMP,
   });
-  const counter = Math.round(2407 + 34 * counterProgress);
-  const borderPulse = interpolate(frame, [45, 55, 65, 75], [0.35, 1, 0.72, 0.35], {
-    ...CLAMP,
-  });
-  const thud =
-    frame < 55
-      ? 1
-      : 1 +
-        0.08 *
-          (1 -
-            spring({
-              frame: frame - 55,
-              fps,
-              config: {damping: 12, stiffness: 200},
-            }));
-  const flip = interpolate(frame, [105, 123], [0, 180], {
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-    ...CLAMP,
-  });
-  const dotPulse = 0.45 + 0.55 * Math.sin(frame / 4) ** 2;
 
+const MaskedLine: React.FC<{
+  frame: number;
+  delay?: number;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}> = ({frame, delay = 0, style, children}) => {
+  const progress = reveal(frame, delay);
   return (
-    <AbsoluteFill style={stageStyle}>
+    <div style={{overflow: 'hidden', ...style}}>
       <div
         style={{
-          position: 'absolute',
-          left: 64,
-          top: 260,
-          width: 824,
-          height: 470,
-          transform: `translateZ(${-220 + 220 * enter}px) rotateX(-4deg) rotateY(${10 + flip}deg) scale(${thud})`,
-          transformStyle: 'preserve-3d',
-          opacity: interpolate(frame, [0, 8], [0, 1], CLAMP),
+          opacity: progress,
+          transform: `translateY(${(1 - progress) * 110}%)`,
         }}
       >
-        <div
-          style={{
-            ...glassStyle,
-            position: 'absolute',
-            inset: 0,
-            padding: '48px 52px',
-            boxSizing: 'border-box',
-            border: `3px solid rgba(239,68,68,${borderPulse})`,
-            backfaceVisibility: 'hidden',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-          }}
-        >
-          <div style={{...labelStyle, color: CRIMSON}}>GITHUB REPOSITORIES</div>
+        {children}
+      </div>
+    </div>
+  );
+};
+
+export const HookScene: React.FC<{variant: 'counter' | 'back'}> = ({variant}) => {
+  const frame = useCurrentFrame();
+  const {durationInFrames} = useVideoConfig();
+
+  if (variant === 'back') {
+    const drift = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [1, 1.04], {
+      easing: EASE,
+      ...CLAMP,
+    });
+    const wipe = reveal(frame, 4, 10);
+    return (
+      <div style={stageStyle}>
+        <div style={{...safeStyle, top: 340, transform: `scale(${drift})`, transformOrigin: 'left top'}}>
+          <MaskedLine
+            frame={frame}
+            style={{fontFamily: ANTON, fontSize: 144, lineHeight: 0.98, color: TEXT}}
+          >
+            PC PORT
+          </MaskedLine>
           <div
             style={{
-              fontFamily: ANTON,
-              fontSize: 220,
-              lineHeight: 0.95,
-              letterSpacing: '-0.035em',
-              color: TEXT,
-              textShadow: '0 16px 40px rgba(7,7,11,0.9)',
-              transform: 'translateZ(54px)',
+              marginTop: 34,
+              overflow: 'hidden',
+              fontFamily: MONTSERRAT,
+              fontWeight: 800,
+              fontSize: 42,
+              lineHeight: 1.2,
+              letterSpacing: '0.03em',
+              color: VIOLET,
+              clipPath: `inset(0 ${100 - wipe * 100}% 0 0)`,
             }}
           >
-            {counter.toLocaleString('en-US')}
-          </div>
-          <div style={{...labelStyle, color: CYAN, marginTop: 28}}>
-            TAKEDOWN DETECTED
-          </div>
-        </div>
-        <div
-          style={{
-            ...glassStyle,
-            position: 'absolute',
-            inset: 0,
-            padding: '46px 42px',
-            boxSizing: 'border-box',
-            backfaceVisibility: 'hidden',
-            transform: 'rotateY(180deg)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 42,
-          }}
-        >
-          <div
-            style={{
-              width: 26,
-              height: 26,
-              borderRadius: '50%',
-              backgroundColor: CYAN,
-              opacity: dotPulse,
-              boxShadow: `0 0 ${24 + dotPulse * 26}px rgba(6,182,212,${dotPulse})`,
-              transform: 'translateZ(60px)',
-            }}
-          />
-          <div
-            style={{
-              fontFamily: ANTON,
-              fontSize: 70,
-              lineHeight: 1.08,
-              textAlign: 'center',
-              color: TEXT,
-              letterSpacing: '0.01em',
-              transform: 'translateZ(48px)',
-            }}
-          >
-            PC PORT <span style={{color: CYAN}}>•</span>
-            <br />
-            BACK ONLINE
+            ALREADY BACK
           </div>
         </div>
       </div>
-    </AbsoluteFill>
+    );
+  }
+
+  const countProgress = interpolate(frame, [0, 22], [0, 1], {
+    easing: Easing.out(Easing.exp),
+    ...CLAMP,
+  });
+  const counter = Math.round(2441 * countProgress);
+  const entranceScale = interpolate(frame, [0, 22], [1.14, 1], {easing: EASE, ...CLAMP});
+  const drift = interpolate(frame, [22, Math.max(23, durationInFrames - 1)], [1, 1.04], {
+    easing: EASE,
+    ...CLAMP,
+  });
+
+  return (
+    <div style={stageStyle}>
+      <div style={{...safeStyle, top: 340}}>
+        <div style={{height: 2, width: 72 * reveal(frame), backgroundColor: CYAN}} />
+        <div style={{...monoStyle, color: STEEL, marginTop: 24}}>GITHUB REPOSITORIES</div>
+        <div
+          style={{
+            fontFamily: ANTON,
+            fontSize: 184,
+            lineHeight: 1,
+            letterSpacing: '-0.025em',
+            color: TEXT,
+            transform: `scale(${entranceScale * drift})`,
+            transformOrigin: 'left center',
+          }}
+        >
+          {counter.toLocaleString('en-US')}
+        </div>
+        <MaskedLine
+          frame={frame}
+          delay={5}
+          style={{
+            marginTop: 20,
+            borderLeft: `4px solid ${VIOLET}`,
+            paddingLeft: 20,
+            fontFamily: MONTSERRAT,
+            fontWeight: 800,
+            fontSize: 38,
+            lineHeight: 1.2,
+            letterSpacing: '0.03em',
+            color: TEXT,
+          }}
+        >
+          REPOS WIPED
+        </MaskedLine>
+      </div>
+    </div>
   );
 };
 
 export const DmcaScene: React.FC = () => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const enter = spring({
-    frame,
-    fps,
-    config: {damping: 17, stiffness: 150},
-  });
-  const float = Math.sin(frame / 18) * 2.5;
-  const stampFrame = frame - 90;
+  const stampFrame = T_ARCHIVED - T_DMCA;
   const stampScale =
-    stampFrame < 0
-      ? 1.7
-      : 1.7 -
-        0.7 *
-          spring({
-            frame: stampFrame,
-            fps,
-            config: {damping: 12, stiffness: 200},
-          });
-  const shakeX = stampFrame >= 0 && stampFrame < 3 ? [12, -8, 4][stampFrame] : 0;
-  const shakeY = stampFrame >= 0 && stampFrame < 3 ? [-7, 4, -2][stampFrame] : 0;
+    frame < stampFrame
+      ? 1.4
+      : 1.4 -
+        0.4 *
+          spring({frame: frame - stampFrame, fps, config: {damping: 13, stiffness: 190}});
 
   return (
-    <AbsoluteFill style={stageStyle}>
-      <div
-        style={{
-          ...glassStyle,
-          position: 'absolute',
-          left: 64,
-          top: 320,
-          width: 824,
-          height: 520,
-          boxSizing: 'border-box',
-          padding: '50px 48px',
-          transform: `translate3d(${shakeX}px,${shakeY}px,${-350 + 350 * enter}px) rotateX(4deg) rotateY(${-8 + float}deg)`,
-          opacity: interpolate(frame, [0, 8], [0, 1], CLAMP),
-        }}
-      >
-        <div style={{...labelStyle, color: PURPLE, transform: 'translateZ(40px)'}}>
-          TAKEDOWN RECORD / 001
+    <div style={stageStyle}>
+      <div style={{...safeStyle, top: 380}}>
+        <div style={{height: 1, width: '100%', backgroundColor: 'rgba(148,163,184,0.55)'}} />
+        <div style={{...monoStyle, fontSize: 20, color: STEEL, marginTop: 22}}>
+          GITHUB DMCA NOTICE // 2026-12-12
         </div>
-        <div
+        <MaskedLine
+          frame={frame}
+          delay={3}
           style={{
-            fontFamily: MONO,
-            fontWeight: 500,
-            fontSize: 25,
-            lineHeight: 1.6,
-            color: CYAN,
-            marginTop: 48,
-            overflowWrap: 'anywhere',
-            transform: 'translateZ(58px)',
-          }}
-        >
-          github / dmca /<br />
-          2026-12-22-take-two.md
-        </div>
-        <div
-          style={{
-            fontFamily: ANTON,
-            fontSize: 72,
-            lineHeight: 1,
+            marginTop: 46,
+            borderLeft: `3px solid ${STEEL}`,
+            backgroundColor: 'rgba(13,17,23,0.55)',
+            padding: '24px 28px',
+            fontFamily: MONTSERRAT,
+            fontWeight: 700,
+            fontSize: 36,
+            lineHeight: 1.34,
             color: TEXT,
-            marginTop: 42,
-            transform: 'translateZ(46px)',
           }}
         >
-          DMCA TAKEDOWN
-        </div>
-        {stampFrame >= 0 ? (
+          “GitHub disabled the entire fork network of 2,441 repositories.”
+        </MaskedLine>
+        {frame >= stampFrame ? (
           <div
             style={{
-              position: 'absolute',
-              right: 34,
-              bottom: 42,
-              padding: '16px 24px',
-              border: `5px solid ${CRIMSON}`,
-              color: CRIMSON,
-              backgroundColor: 'rgba(7,7,11,0.88)',
-              fontFamily: ANTON,
-              fontSize: 50,
+              display: 'inline-block',
+              marginTop: 58,
+              padding: '14px 20px',
+              border: `2px solid ${AMBER}`,
+              backgroundColor: 'transparent',
+              color: AMBER,
+              fontFamily: MONTSERRAT,
+              fontWeight: 800,
+              fontSize: 38,
               letterSpacing: '0.02em',
-              transform: `translateZ(96px) rotate(-8deg) scale(${stampScale})`,
-              boxShadow: '0 18px 36px rgba(7,7,11,0.72)',
-              backfaceVisibility: 'hidden',
-              whiteSpace: 'nowrap',
+              transform: `rotate(-3deg) scale(${stampScale})`,
+              transformOrigin: 'left center',
             }}
           >
             ARCHIVED • v0.9.2
           </div>
         ) : null}
       </div>
-    </AbsoluteFill>
+    </div>
   );
 };
 
 export const ForkScene: React.FC = () => {
   const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const postFrame = frame - 120;
-  const enter = spring({
-    frame: Math.max(0, postFrame),
-    fps,
-    config: {damping: 16, stiffness: 170},
-  });
-  const stampFrame = frame - 180;
-  const stampScale =
-    stampFrame < 0
-      ? 1.6
-      : 1.6 -
-        0.6 *
-          spring({
-            frame: stampFrame,
-            fps,
-            config: {damping: 12, stiffness: 200},
-          });
-
+  const strike = reveal(frame, 0, 12);
   return (
-    <AbsoluteFill style={stageStyle}>
-      <div
-        style={{
-          position: 'absolute',
-          left: 64,
-          top: 260,
-          width: 824,
-          boxSizing: 'border-box',
-          padding: '18px 26px',
-          border: `1px solid ${PURPLE}`,
-          backgroundColor: 'rgba(7,7,11,0.90)',
-          backdropFilter: 'blur(14px)',
-          color: TEXT,
-          ...labelStyle,
-          fontSize: 21,
-          letterSpacing: '0.07em',
-          boxShadow: '0 12px 34px rgba(7,7,11,0.66)',
-        }}
-      >
-        <span style={{color: AMBER}}>UNOFFICIAL FORK</span>
-        <span style={{color: PURPLE}}> • </span>
-        VODKA CONTINUED
-      </div>
-      {postFrame >= 0 ? (
-        <div
-          style={{
-            ...glassStyle,
-            position: 'absolute',
-            left: 64,
-            top: 390,
-            width: 824,
-            height: 510,
-            boxSizing: 'border-box',
-            padding: '44px 46px',
-            transform: `translateZ(${-300 + 300 * enter}px) rotateX(6deg) rotateY(${-12 + 6 * enter}deg)`,
-            opacity: interpolate(postFrame, [0, 7], [0, 1], CLAMP),
-          }}
-        >
+    <div style={stageStyle}>
+      <div style={{...safeStyle, top: 370}}>
+        <div style={{...monoStyle, position: 'relative', display: 'inline-block', color: STEEL}}>
+          v0.9.2 ORIGINAL
           <div
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 22,
-              transform: 'translateZ(52px)',
+              position: 'absolute',
+              left: 0,
+              top: '52%',
+              width: '100%',
+              height: 3,
+              backgroundColor: VIOLET,
+              transform: `scaleX(${strike})`,
+              transformOrigin: 'left center',
             }}
-          >
-            <div
-              style={{
-                width: 74,
-                height: 74,
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: PURPLE,
-                color: BASE,
-                fontFamily: ANTON,
-                fontSize: 44,
-                border: `2px solid ${CYAN}`,
-              }}
-            >
-              S
-            </div>
-            <div>
-              <div
-                style={{
-                  fontFamily: JAKARTA,
-                  fontWeight: 800,
-                  fontSize: 38,
-                  color: TEXT,
-                }}
-              >
-                Skuza
-              </div>
-              <div style={{...labelStyle, color: CYAN, marginTop: 8}}>
-                ORIGINAL CREATOR
-              </div>
-            </div>
-          </div>
-          <div
-            style={{
-              fontFamily: JAKARTA,
-              fontWeight: 800,
-              fontSize: 53,
-              lineHeight: 1.2,
-              letterSpacing: '-0.035em',
-              color: TEXT,
-              marginTop: 54,
-              transform: 'translateZ(62px)',
-            }}
-          >
-            “VODKA has been <span style={{color: AMBER}}>discontinued.</span>”
-          </div>
-          {stampFrame >= 0 ? (
-            <div
-              style={{
-                position: 'absolute',
-                right: 30,
-                bottom: 34,
-                padding: '14px 22px',
-                border: `4px solid ${AMBER}`,
-                color: AMBER,
-                backgroundColor: 'rgba(7,7,11,0.90)',
-                fontFamily: ANTON,
-                fontSize: 48,
-                transform: `translateZ(100px) rotate(-7deg) scale(${stampScale})`,
-                boxShadow: '0 16px 34px rgba(7,7,11,0.72)',
-                backfaceVisibility: 'hidden',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              NOT BY SKUZA
-            </div>
-          ) : null}
+          />
         </div>
-      ) : null}
-    </AbsoluteFill>
+        <MaskedLine
+          frame={frame}
+          delay={3}
+          style={{marginTop: 26, fontFamily: ANTON, fontSize: 132, lineHeight: 0.98, color: TEXT}}
+        >
+          VODKA
+        </MaskedLine>
+        <MaskedLine
+          frame={frame}
+          delay={7}
+          style={{fontFamily: ANTON, fontSize: 132, lineHeight: 0.98, color: CYAN}}
+        >
+          CONTINUED
+        </MaskedLine>
+        <div style={{...monoStyle, color: STEEL, marginTop: 34}}>UNOFFICIAL COMMUNITY FORK</div>
+      </div>
+    </div>
   );
 };
 
-const pipelineBlocks = ['REAL 01', 'GEN', 'REAL 02', 'GEN', 'REAL 03', 'GEN'];
+export const SkuzaScene: React.FC = () => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const highlight = reveal(frame, 24, 14);
+  const punchFrame = T_NOT_BY_SKUZA - T_SKUZA;
+  const punch =
+    frame < punchFrame
+      ? 1.16
+      : 1.16 -
+        0.16 * spring({frame: frame - punchFrame, fps, config: {damping: 13, stiffness: 190}});
+  const underline = interpolate(frame, [punchFrame, punchFrame + 12], [0, 320], {
+    easing: EASE,
+    ...CLAMP,
+  });
+
+  return (
+    <div style={stageStyle}>
+      <div style={{...safeStyle, top: 390}}>
+        <div style={{...monoStyle, color: CYAN}}>@SKUZA // ORIGINAL CREATOR</div>
+        <MaskedLine
+          frame={frame}
+          delay={3}
+          style={{
+            marginTop: 38,
+            borderLeft: `4px solid ${VIOLET}`,
+            paddingLeft: 28,
+            fontFamily: MONTSERRAT,
+            fontWeight: 700,
+            fontSize: 38,
+            lineHeight: 1.35,
+            color: TEXT,
+          }}
+        >
+          “VODKA has been{' '}
+          <span style={{position: 'relative', display: 'inline-block'}}>
+            <span
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: -1,
+                backgroundColor: VIOLET,
+                transform: `scaleX(${highlight})`,
+                transformOrigin: 'left center',
+              }}
+            />
+            discontinued
+          </span>
+          .”
+        </MaskedLine>
+        {frame >= punchFrame ? (
+          <div style={{marginTop: 52, transform: `scale(${punch})`, transformOrigin: 'left top'}}>
+            <div style={{fontFamily: ANTON, fontSize: 58, lineHeight: 1, color: TEXT}}>
+              NOT BY SKUZA.
+            </div>
+            <div style={{width: underline, height: 5, marginTop: 16, backgroundColor: VIOLET}} />
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+};
+
+const filmstrip = ['REAL 01', 'GEN', 'REAL 02', 'GEN', 'REAL 03', 'GEN'];
 
 export const HardwareScene: React.FC = () => {
   const frame = useCurrentFrame();
-  const counterProgress = interpolate(frame, [60, 119], [0, 1], {
-    easing: Easing.out(Easing.exp),
-    ...CLAMP,
-  });
-  const counter = Math.round(26 * counterProgress);
-  const trackX = interpolate(frame, [0, 209], [100, -560], {
-    easing: Easing.bezier(0.45, 0, 0.55, 1),
-    ...CLAMP,
-  });
-  const {fps} = useVideoConfig();
-  const badgeFrame = frame - 150;
-  const badgeScale =
-    badgeFrame < 0
-      ? 1.25
-      : 1 +
-        0.25 *
-          (1 -
-            spring({
-              frame: badgeFrame,
-              fps,
-              config: {damping: 12, stiffness: 190},
-            }));
+  const fpsNumberFrame = T_FPS_NUM - T_FPS;
+  const counter = Math.round(
+    interpolate(frame, [0, fpsNumberFrame], [14, 26], {
+      easing: Easing.out(Easing.exp),
+      ...CLAMP,
+    }),
+  );
+  const stripEnter = reveal(frame, 8, 12);
 
   return (
-    <AbsoluteFill style={stageStyle}>
-      <div
-        style={{
-          position: 'absolute',
-          left: 64,
-          top: 260,
-          width: 824,
-          fontFamily: ANTON,
-          fontSize: 66,
-          lineHeight: 1,
-          color: CYAN,
-          letterSpacing: '0.01em',
-          textShadow: '0 10px 28px rgba(7,7,11,0.85)',
-        }}
-      >
-        RTX 5060 <span style={{color: PURPLE}}>•</span> 8GB VRAM
-      </div>
-      <div
-        style={{
-          position: 'absolute',
-          left: 64,
-          top: 378,
-          width: 824,
-          fontFamily: ANTON,
-          fontSize: 142,
-          lineHeight: 0.96,
-          color: AMBER,
-          letterSpacing: '-0.025em',
-          textShadow: '0 18px 42px rgba(7,7,11,0.90)',
-          transform: 'translateZ(42px)',
-        }}
-      >
-        {counter} <span style={{color: TEXT}}>FPS RAW</span>
-      </div>
-      <div
-        style={{
-          position: 'absolute',
-          left: 64,
-          top: 680,
-          width: 824,
-          height: 270,
-          transform: 'rotateX(16deg) rotateY(-6deg)',
-          transformStyle: 'preserve-3d',
-        }}
-      >
-        <div
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: 36,
-            width: 1380,
-            height: 200,
-            transform: `translateX(${trackX}px)`,
-            transformStyle: 'preserve-3d',
-          }}
-        >
-          {pipelineBlocks.map((block, index) => {
-            const generated = block === 'GEN';
-            return (
-              <div
-                key={`${block}-${index}`}
-                style={{
-                  position: 'absolute',
-                  left: index * 234,
-                  top: 0,
-                  width: 210,
-                  height: 190,
-                  boxSizing: 'border-box',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontFamily: ANTON,
-                  fontSize: generated ? 58 : 39,
-                  color: generated ? TEXT : BASE,
-                  backgroundColor: generated
-                    ? 'rgba(139,92,246,0.32)'
-                    : CYAN,
-                  backdropFilter: generated ? 'blur(14px)' : undefined,
-                  border: generated
-                    ? `3px solid ${PURPLE}`
-                    : '1px solid rgba(248,250,252,0.28)',
-                  boxShadow: generated
-                    ? 'inset 0 1px 0 rgba(248,250,252,0.24), 0 0 42px rgba(139,92,246,0.48), 0 20px 38px rgba(7,7,11,0.66)'
-                    : '0 20px 38px rgba(7,7,11,0.58)',
-                  transform: `translateZ(${generated ? 58 : 26}px)`,
-                  backfaceVisibility: 'hidden',
-                }}
-              >
-                {block}
-                {index === 3 && badgeFrame >= 0 ? (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: -8,
-                      top: -92,
-                      width: 226,
-                      padding: '14px 0',
-                      textAlign: 'center',
-                      fontFamily: JAKARTA,
-                      fontWeight: 800,
-                      fontSize: 24,
-                      color: AMBER,
-                      backgroundColor: BASE,
-                      border: `2px solid ${AMBER}`,
-                      boxShadow: '0 14px 30px rgba(7,7,11,0.72)',
-                      transform: `translateZ(90px) scale(${badgeScale})`,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    FAKE FRAME
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
+    <div style={stageStyle}>
+      <div style={{...safeStyle, top: 320, maxHeight: 270, overflow: 'hidden'}}>
+        <div style={{fontFamily: ANTON, fontSize: 58, lineHeight: 1, color: CYAN}}>RTX 5060</div>
+        <div style={{fontFamily: ANTON, fontSize: 112, lineHeight: 1.02, color: TEXT, marginTop: 10}}>
+          {counter} FPS RAW
         </div>
+        <div style={{...monoStyle, color: STEEL, marginTop: 16}}>NATIVE FRAMES ONLY</div>
       </div>
-    </AbsoluteFill>
+      <CadenceStage />
+      <div
+        style={{
+          ...safeStyle,
+          top: 820,
+          height: 180,
+          display: 'grid',
+          gridTemplateColumns: 'repeat(6, 1fr)',
+          overflow: 'hidden',
+          borderTop: `1px solid ${STEEL}`,
+          borderBottom: `1px solid ${STEEL}`,
+          opacity: stripEnter,
+          transform: `translateX(${(1 - stripEnter) * 40}px)`,
+        }}
+      >
+        {filmstrip.map((label, index) => {
+          const generated = label === 'GEN';
+          return (
+            <div
+              key={`${label}-${index}`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderLeft: index === 0 ? undefined : '1px solid rgba(148,163,184,0.35)',
+                backgroundColor: generated ? 'rgba(139,92,246,0.16)' : SURFACE,
+                color: generated ? VIOLET : CYAN,
+                fontFamily: generated ? ANTON : MONTSERRAT,
+                fontWeight: generated ? 400 : 800,
+                fontSize: generated ? 48 : 21,
+              }}
+            >
+              {label}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 };
 
-export const SecurityScene: React.FC = () => {
+export const SecurityIntroScene: React.FC = () => {
   const frame = useCurrentFrame();
-  const globalFrame = frame + 810;
-  const {fps} = useVideoConfig();
-  const enter = spring({
-    frame,
-    fps,
-    config: {damping: 16, stiffness: 175},
-  });
-  const badgeFrame = globalFrame - 909;
-  const badgeScale =
-    badgeFrame < 0
-      ? 1.5
-      : 1.5 -
-        0.5 *
-          spring({
-            frame: badgeFrame,
-            fps,
-            config: {damping: 12, stiffness: 200},
-          });
-  const passwordSplit = globalFrame === 878 || globalFrame === 879;
-  const malwareSplit = globalFrame === 909 || globalFrame === 910;
-  const splitShadow = `-7px 0 ${CYAN}, 7px 0 ${CRIMSON}, 0 12px 30px rgba(7,7,11,0.9)`;
-
   return (
-    <AbsoluteFill style={stageStyle}>
-      <div
-        style={{
-          ...glassStyle,
-          position: 'absolute',
-          left: 64,
-          top: 300,
-          width: 824,
-          height: 610,
-          boxSizing: 'border-box',
-          padding: '50px 42px',
-          textAlign: 'center',
-          border: `2px solid ${CRIMSON}`,
-          transform: `translateZ(${-300 + 300 * enter}px) rotateX(${12 - 8 * enter}deg) rotateY(${-8 + 6 * enter}deg)`,
-          opacity: interpolate(frame, [0, 8], [0, 1], CLAMP),
-        }}
-      >
-        <div
-          style={{
-            ...labelStyle,
-            color: AMBER,
-            fontSize: 22,
-            lineHeight: 1.5,
-            transform: 'translateZ(50px)',
-          }}
-        >
-          SECURITY ALERT
-          <br />
-          <span style={{color: CRIMSON}}>CREDENTIAL HARVESTER</span>
-        </div>
-        <div
-          style={{
-            fontFamily: ANTON,
-            fontSize: 90,
-            lineHeight: 1.04,
-            color: TEXT,
-            marginTop: 58,
-            transform: 'translateZ(68px)',
-          }}
+    <div style={stageStyle}>
+      <div style={{...safeStyle, top: 410}}>
+        <div style={{...monoStyle, color: STEEL}}>UNVERIFIED BUILDS</div>
+        <MaskedLine
+          frame={frame}
+          delay={2}
+          style={{marginTop: 28, fontFamily: ANTON, fontSize: 122, lineHeight: 1, color: TEXT}}
         >
           FAKE MIRRORS
-          <br />
-          <span
-            style={{
-              color: CRIMSON,
-              textShadow: passwordSplit
-                ? splitShadow
-                : '0 12px 30px rgba(7,7,11,0.9)',
-            }}
-          >
-            STEAL PASSWORDS
-          </span>
-        </div>
-        <div
+        </MaskedLine>
+        <MaskedLine
+          frame={frame}
+          delay={8}
           style={{
-            width: 90,
-            height: 90,
-            margin: '54px auto 0',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            border: `4px solid ${CRIMSON}`,
-            color: CRIMSON,
+            marginTop: 20,
             fontFamily: ANTON,
-            fontSize: 66,
-            transform: 'translateZ(80px) rotate(45deg)',
-            boxShadow: '0 0 34px rgba(239,68,68,0.28)',
-          }}
-        >
-          <span style={{transform: 'rotate(-45deg)'}}>!</span>
-        </div>
-      </div>
-      {badgeFrame >= 0 ? (
-        <div
-          style={{
-            position: 'absolute',
-            left: 64,
-            top: 1080,
-            width: 824,
-            boxSizing: 'border-box',
-            padding: '28px 24px',
-            textAlign: 'center',
-            fontFamily: ANTON,
-            fontSize: 56,
+            fontSize: 82,
             lineHeight: 1,
-            color: TEXT,
-            backgroundColor: 'rgba(7,7,11,0.92)',
-            border: `3px solid ${PURPLE}`,
-            boxShadow: '0 24px 54px rgba(7,7,11,0.78)',
-            transform: `translateZ(90px) rotate(-3deg) scale(${badgeScale})`,
-            backfaceVisibility: 'hidden',
+            color: VIOLET,
+            whiteSpace: 'nowrap',
           }}
         >
-          FAKE FORKS <span style={{color: PURPLE}}>•</span>{' '}
-          <span
+          STEALING PASSWORDS
+        </MaskedLine>
+      </div>
+    </div>
+  );
+};
+
+export const ClosingScene: React.FC = () => {
+  const frame = useCurrentFrame();
+  const {durationInFrames} = useVideoConfig();
+  const drift = interpolate(frame, [24, Math.max(25, durationInFrames - 1)], [1, 1.04], {
+    easing: EASE,
+    ...CLAMP,
+  });
+  return (
+    <div style={stageStyle}>
+      <div style={{...safeStyle, top: 420}}>
+        <MaskedLine frame={frame} style={{fontFamily: ANTON, fontSize: 124, lineHeight: 1, color: TEXT}}>
+          FAKE FORKS.
+        </MaskedLine>
+        {frame >= 12 ? (
+          <MaskedLine
+            frame={frame - 12}
+            style={{marginTop: 20, fontFamily: ANTON, fontSize: 124, lineHeight: 1, color: VIOLET}}
+          >
+            REAL MALWARE.
+          </MaskedLine>
+        ) : null}
+        {frame >= 24 ? (
+          <div
             style={{
-              color: CRIMSON,
-              textShadow: malwareSplit ? splitShadow : undefined,
+              marginTop: 54,
+              fontFamily: MONTSERRAT,
+              fontWeight: 800,
+              fontSize: 36,
+              letterSpacing: '0.02em',
+              color: AMBER,
+              transform: `scale(${drift})`,
+              transformOrigin: 'left center',
             }}
           >
-            REAL MALWARE
-          </span>
-        </div>
-      ) : null}
-    </AbsoluteFill>
+            DON'T BURN YOUR PC.
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 };

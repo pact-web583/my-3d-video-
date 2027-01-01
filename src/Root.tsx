@@ -1,10 +1,8 @@
 import { Composition } from "remotion";
 import { VodkaShort } from "./VodkaShort";
-import {
-  VODKA_V3_DURATION_IN_FRAMES,
-  VodkaShortV3,
-} from "./VodkaShortV3";
+import { VodkaShortV3 } from "./VodkaShortV3";
 import { FPS, VODKA_DURATION_IN_FRAMES } from "./data/timeline";
+import { VODKA_V3_DURATION_IN_FRAMES } from "./v3/timing";
 
 export const RemotionRoot = () => {
   return (

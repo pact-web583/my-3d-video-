@@ -1,5 +1,5 @@
 import {loadFont as loadAnton} from '@remotion/google-fonts/Anton';
-import {loadFont as loadPlusJakartaSans} from '@remotion/google-fonts/PlusJakartaSans';
+import {loadFont as loadMontserrat} from '@remotion/google-fonts/Montserrat';
 import {loadFont as loadJetBrainsMono} from '@remotion/google-fonts/JetBrainsMono';
 
 export const {fontFamily: ANTON} = loadAnton('normal', {
@@ -7,7 +7,7 @@ export const {fontFamily: ANTON} = loadAnton('normal', {
   subsets: ['latin'],
 });
 
-export const {fontFamily: JAKARTA} = loadPlusJakartaSans('normal', {
+export const {fontFamily: MONTSERRAT} = loadMontserrat('normal', {
   weights: ['700', '800'],
   subsets: ['latin'],
 });

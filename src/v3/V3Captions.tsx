@@ -1,23 +1,35 @@
 import type React from 'react';
 import {Easing, interpolate, useCurrentFrame} from 'remotion';
-import captionsJson from '../data/captions.json';
-import {JAKARTA} from './fonts';
+import {ANTON} from './fonts';
+import {
+  CAPTION_WORDS,
+  FPS,
+  T_CLOSER,
+  T_CONTINUED,
+  T_DMCA,
+  T_FAKE_MIRRORS,
+  T_FPS,
+  T_SKUZA,
+  VODKA_V3_DURATION_IN_FRAMES,
+  type CaptionWord,
+} from './timing';
 
-type CaptionWord = {
-  text: string;
-  startMs: number;
-  endMs: number;
-};
+const BEAT_BOUNDARIES = [
+  0,
+  T_DMCA,
+  T_CONTINUED,
+  T_SKUZA,
+  T_FPS,
+  T_FAKE_MIRRORS,
+  T_CLOSER,
+  VODKA_V3_DURATION_IN_FRAMES,
+] as const;
 
-export const CAPTIONS_DATA = captionsJson as CaptionWord[];
-const FPS = 30;
-const COMPOSITION_FRAMES = 960;
 const POWER_WORDS = new Set([
   'TAKE-TWO',
   'NUKED',
   '2400',
   'GTA',
-  '6',
   'DMCA',
   "VODKA'S",
   'SKUZA',
@@ -35,65 +47,66 @@ const POWER_WORDS = new Set([
   'BURN',
   'UNVERIFIED',
 ]);
-const AMBER_WORDS = new Set([
-  'NUKED',
-  '2400',
-  'DMCA',
-  'KILLED',
-  '26',
-  'FPS',
-  'WORSE',
-  'PASSWORDS',
-  'BURN',
-]);
 
-const cleanWord = (word: CaptionWord) =>
-  word.text.toUpperCase().replace(/[.,!?]$/g, '');
+const cleanWord = (word: CaptionWord) => word.text.toUpperCase().replace(/[.,!?]$/g, '');
+const startFrame = (word: CaptionWord) => Math.round((word.startMs * FPS) / 1000);
+const endFrame = (word: CaptionWord) => Math.round((word.endMs * FPS) / 1000);
+const sentenceEnd = (word: CaptionWord) => /[.!?]$/.test(word.text);
+const beatEndAt = (frame: number) => {
+  const beatIndex = BEAT_BOUNDARIES.findIndex(
+    (boundary, index) => index > 0 && frame < boundary,
+  );
+  return BEAT_BOUNDARIES[beatIndex === -1 ? BEAT_BOUNDARIES.length - 1 : beatIndex];
+};
 
-const pages: {words: CaptionWord[]; startFrame: number; endFrame: number}[] = [];
-for (let index = 0; index < CAPTIONS_DATA.length; index += 3) {
-  const words = CAPTIONS_DATA.slice(index, index + 3);
-  const next = CAPTIONS_DATA[index + 3];
+type CaptionPage = {words: CaptionWord[]; startFrame: number; endFrame: number};
+const pages: CaptionPage[] = [];
+let pending: CaptionWord[] = [];
+
+const flushPage = (nextWord?: CaptionWord) => {
+  if (pending.length === 0) return;
+  const pageStart = startFrame(pending[0]);
+  const nextStart = nextWord ? startFrame(nextWord) : VODKA_V3_DURATION_IN_FRAMES;
   pages.push({
-    words,
-    startFrame: Math.floor((words[0].startMs * FPS) / 1000),
-    endFrame: next
-      ? Math.floor((next.startMs * FPS) / 1000)
-      : COMPOSITION_FRAMES,
+    words: pending,
+    startFrame: pageStart,
+    endFrame: Math.min(nextStart, beatEndAt(pageStart)),
   });
-}
+  pending = [];
+};
 
-const Word: React.FC<{
-  word: CaptionWord;
-  frame: number;
-}> = ({word, frame}) => {
+CAPTION_WORDS.forEach((word, index) => {
+  const previous = CAPTION_WORDS[index - 1];
+  const startsNewBeat = previous && beatEndAt(startFrame(previous)) <= startFrame(word);
+  if (pending.length === 3 || (previous && sentenceEnd(previous)) || startsNewBeat) {
+    flushPage(word);
+  }
+  pending.push(word);
+});
+flushPage();
+
+const Word: React.FC<{word: CaptionWord; frame: number}> = ({word, frame}) => {
   const normalized = cleanWord(word);
   const isPower = POWER_WORDS.has(normalized);
-  const start = Math.floor((word.startMs * FPS) / 1000);
-  const end = Math.floor((word.endMs * FPS) / 1000);
+  const start = startFrame(word);
+  const end = endFrame(word);
   const isActive = frame >= start && frame <= end;
-  const pop = isPower
-    ? interpolate(frame, [start, start + 3, start + 8], [1, 1.1, 1], {
-        easing: [Easing.out(Easing.exp), Easing.bezier(0.16, 1, 0.3, 1)],
+  const activePop = isActive
+    ? interpolate(frame, [start, start + 3], [1, 1.08], {
+        easing: Easing.bezier(0.16, 1, 0.3, 1),
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       })
     : 1;
-  const displayText = normalized === '2400' ? '2,400' : word.text.toUpperCase();
-  const color = isPower
-    ? AMBER_WORDS.has(normalized)
-      ? '#F59E0B'
-      : '#8B5CF6'
-    : '#F8FAFC';
+  const displayText = normalized === '2400' ? '2,400' : normalized === '8GB' ? '8-GIG' : word.text.toUpperCase();
 
   return (
     <span
       style={{
         display: 'inline-block',
-        marginRight: 18,
-        color,
-        opacity: isPower && !isActive ? 0.9 : 1,
-        transform: `scale(${pop}) translateY(${-(pop - 1) * 26}px)`,
+        marginRight: 16,
+        color: isActive ? '#38BDF8' : isPower ? '#8B5CF6' : '#F8FAFC',
+        transform: `scale(${activePop})`,
         transformOrigin: '50% 85%',
       }}
     >
@@ -104,41 +117,35 @@ const Word: React.FC<{
 
 export const V3Captions: React.FC = () => {
   const frame = useCurrentFrame();
-  const pageIndex = pages.findIndex(
-    (page) => frame >= page.startFrame && frame < page.endFrame,
-  );
-  if (pageIndex === -1) {
-    return null;
-  }
-  const page = pages[pageIndex];
-  const opacity = interpolate(
-    frame,
-    [page.startFrame, page.startFrame + 3],
-    [0, 1],
-    {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
-  );
+  const page = pages.find((candidate) => frame >= candidate.startFrame && frame < candidate.endFrame);
+  if (!page) return null;
+  const opacity = interpolate(frame, [page.startFrame, page.startFrame + 3], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
 
   return (
     <div
       style={{
         position: 'absolute',
+        top: 1455,
         left: 64,
-        bottom: 380,
-        width: 824,
+        width: 820,
         display: 'flex',
         flexWrap: 'wrap',
         justifyContent: 'center',
         alignItems: 'baseline',
-        rowGap: 10,
+        rowGap: 8,
         opacity,
-        fontFamily: JAKARTA,
-        fontWeight: 900,
-        fontSize: 54,
-        lineHeight: 1.14,
-        letterSpacing: '-0.035em',
+        fontFamily: ANTON,
+        fontWeight: 400,
+        fontSize: 64,
+        lineHeight: 1.1,
+        letterSpacing: '-0.02em',
+        textTransform: 'uppercase',
         textAlign: 'center',
-        WebkitTextStroke: '3px #07070B',
-        textShadow: '0 4px 0 #07070B, 0 10px 24px rgba(7,7,11,0.95)',
+        color: '#F8FAFC',
+        textShadow: '0 4px 18px rgba(13,17,23,0.95)',
       }}
     >
       {page.words.map((word) => (
