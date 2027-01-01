@@ -4,6 +4,7 @@ import {
   AbsoluteFill,
   Easing,
   interpolate,
+  Loop,
   OffthreadVideo,
   Sequence,
   staticFile,
@@ -35,6 +36,16 @@ export {VODKA_V3_DURATION_IN_FRAMES} from './v3/timing';
 const CLAMP = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 type SceneKind = 'hook' | 'dmca' | 'fork' | 'skuza' | 'hardware' | 'security';
+
+// ffprobe-derived: Math.floor(durationSeconds * 30) - 2.
+const CLIP_FRAMES: Record<SceneKind, number> = {
+  hook: 166,
+  dmca: 178,
+  fork: 285,
+  skuza: 285,
+  hardware: 210,
+  security: 148,
+};
 
 const BeatExit: React.FC<{durationInFrames: number; children: React.ReactNode}> = ({
   durationInFrames,
@@ -82,24 +93,33 @@ const CameraRig: React.FC<{
               : 'brightness(0.42) contrast(1.14)';
   const playbackRate = kind === 'hook' || kind === 'fork' ? 1.35 : kind === 'security' ? 1.25 : 1;
 
+  const clipFrames = CLIP_FRAMES[kind];
+  const requiredFrames = Math.ceil(durationInFrames * playbackRate);
+  const video = (
+    <OffthreadVideo
+      src={staticFile(src)}
+      muted
+      playbackRate={playbackRate}
+      style={{
+        width: 1080,
+        height: 1920,
+        objectFit: 'cover',
+        objectPosition: '50% 50%',
+        opacity: 1,
+        transform: `translateX(${kind === 'fork' ? 40 : 0}px) scale(${scale})`,
+        transformOrigin: '50% 50%',
+        filter,
+      }}
+    />
+  );
+
   return (
     <AbsoluteFill style={{overflow: 'hidden', opacity: 1, backgroundColor: '#0D1117'}}>
-      <OffthreadVideo
-        src={staticFile(src)}
-        muted
-        {...{loop: true}}
-        playbackRate={playbackRate}
-        style={{
-          width: 1080,
-          height: 1920,
-          objectFit: 'cover',
-          objectPosition: '50% 50%',
-          opacity: 1,
-          transform: `translateX(${kind === 'fork' ? 40 : 0}px) scale(${scale})`,
-          transformOrigin: '50% 50%',
-          filter,
-        }}
-      />
+      {clipFrames < requiredFrames ? (
+        <Loop durationInFrames={clipFrames} layout="none">{video}</Loop>
+      ) : (
+        video
+      )}
       {kind === 'hook' ? (
         <AbsoluteFill style={{backgroundColor: 'rgba(13,17,23,0.20)', pointerEvents: 'none'}} />
       ) : null}
